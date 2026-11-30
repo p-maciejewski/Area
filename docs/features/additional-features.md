@@ -1,9 +1,5 @@
 # AREA: selection of additional features
 
-> Status: accepted for the Plan milestone (may be revised once, at the MVP milestone)
-> Date: 2026-11-27
-> Authors: PA, Pierre, Tristan, Florian
-
 ## 1. Summary
 
 The group has 4 members, so the subject requires a total difficulty of at least **D >= 2 x 4 = 8**. We select **7 features for a total of 11 points**, across 3 domains (software engineering, security, systems).
@@ -13,13 +9,11 @@ The group has 4 members, so the subject requires a total difficulty of at least 
 | ENG-TEMPLATES | Shareable templates | Software engineering | 3 | PA (back-end) + Tristan (web) |
 | SEC-GDPR | Personal data compliance | Security | 2 | Pierre |
 | ENG-ADMIN | Administration area | Software engineering | 2 | Tristan |
-| SEC-DEPS | Dependency scanning | Security | 1 | Florian |
+| SEC-DEPS | Dependency scanning | Security | 1 | Pierre |
 | SYS-HEALTH | Health checks | Systems | 1 | Pierre |
-| SYS-SECRETS | Secrets management | Systems | 1 | Florian |
+| SYS-SECRETS | Secrets management | Systems | 1 | Pierre |
 | ENG-ADR | Architecture decision records | Software engineering | 1 | PA (all members contribute) |
 | **Total** | | | **11** | |
-
-Points per member: PA 2.5, Pierre 3, Tristan 3.5, Florian 2. Pierre also owns the infrastructure (Docker Compose stack and CI), which is not counted in these points.
 
 ## 2. Selection strategy
 
@@ -28,8 +22,6 @@ Points per member: PA 2.5, Pierre 3, Tristan 3.5, Florian 2. Pierre also owns th
 - **Consistency with our architecture**: SEC-GDPR, ENG-ADMIN, SYS-HEALTH and SEC-DEPS rely on our Django back-end, our Docker Compose stack and our CI. ENG-TEMPLATES relies on our workflow data model. ENG-ADR reuses our technology selection documents.
 - **Real needs**: each feature answers a concrete user or operator need that we can demonstrate live.
 - **Learning**: SEC-GDPR and ENG-TEMPLATES address topics nobody in the group has worked on yet (personal data lifecycle, portable and tamper-proof formats). ENG-ADMIN, SYS-HEALTH and SYS-SECRETS are lighter, but force us to look at the product from the operator's side.
-
-AI features were not selected: the core product does not need a language model, and AI-NODE (3 points) is a prerequisite for most of them.
 
 ## 3. Feature details
 
@@ -59,8 +51,6 @@ AI features were not selected: the core product does not need a language model, 
 | A tampered or structurally invalid definition is rejected at import, and nothing is created | import of a file with one byte changed, then of a file with an invalid structure |
 | The format is documented and versioned, including the policy for older versions | `docs/template-format.md` |
 
-**Open questions**: which node parameters may contain personal or sensitive data (private channel IDs, email addresses), and whether they are exported, emptied or replaced by placeholders.
-
 ### SEC-GDPR: personal data compliance (2 points)
 
 **Customer need**: "A user must be able to know what personal data we hold, export it and have it deleted without a developer."
@@ -87,8 +77,6 @@ AI features were not selected: the core product does not need a language model, 
 | Account deletion revokes or destroys delegated third-party tokens | revocation calls in the server logs (sanitized), empty token table for the user |
 | Retention of execution records is stated and technically enforced | retention task run on demand, old records removed |
 | What deletion means for backups is documented | section in `docs/data-inventory.md` |
-
-**Open questions**: retention period for execution records (for example 30 days), and what is deliberately kept after deletion (for example anonymized audit entries from ENG-ADMIN).
 
 ### ENG-ADMIN: administration area (2 points)
 

@@ -5,8 +5,8 @@ registration, login, list of workflows, creation of a workflow (web only) and en
 
 | POC | Web client | Mobile client | Server | Database | Status |
 | --- | --- | --- | --- | --- | --- |
-| [1](1-react-expo-django-postgres/) | React | React Native (Expo) | Django + DRF | PostgreSQL | **selected stack** |
-| [2](2-angular-ionic-spring-mongo/) | Angular | Ionic + Capacitor | Spring Boot | MongoDB | rejected alternative |
+| [1](1/) | React | React Native (Expo) | Django + DRF | PostgreSQL | **selected stack** |
+| [2](2/) | Angular | Ionic + Capacitor | Spring Boot | MongoDB | rejected alternative |
 
 Each technology selection document compares more options than these two stacks. The options without a POC (React Native Web, Flutter, NestJS, MySQL, SQLite) are compared on paper, and the documents say so.
 
@@ -14,16 +14,24 @@ The results of the comparison are in [RESULTS.md](RESULTS.md).
 
 ## Start a POC
 
-Each POC starts with one command, from its folder:
+From this folder, with the scripts of `package.json` (Docker required):
+
+| Script | What it does |
+| --- | --- |
+| `npm run start1` / `npm run start2` | creates `.env` from `.env.example`. **Overwrites an existing `.env`**: run it once, then edit `.env` |
+| `npm run run1` / `npm run run2` | starts the whole POC: database, server, web client and APK build |
+| `npm run admin1` | creates a Django administrator for POC 1, while it runs (log in on http://localhost:8000/admin) |
+
+Without npm, from the POC folder:
 
 ```bash
-cd 1-react-expo-django-postgres      # or 2-angular-ionic-spring-mongo
+cd 1                                 # or 2
 cp .env.example .env                 # then replace the placeholders
 docker compose up --build
 ```
 
 This starts the database, the server, the web client on http://localhost:4000, and builds the Android APK, downloadable on http://localhost:4000/client.apk.
-Run one POC at a time: they all use ports 4000 (web) and 8000 (server). Stop a POC with `Ctrl+C`, then `docker compose down`.
+Run one POC at a time: both use ports 4000 (web) and 8000 (server). Stop a POC with `Ctrl+C`, then `docker compose -f 1/docker-compose.yml down` (or `2/...`).
 
 ## Shared contract
 
