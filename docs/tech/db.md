@@ -40,7 +40,7 @@ Constraints:
 
 ## 4. Comparison
 
-Scores from 1 (poor) to 5 (excellent). For team skills, 0 means nobody in the team knows the technology. **Provisional scores, to be confirmed or corrected with the POC results.**
+Scores from 1 (poor) to 5 (excellent). For team skills, 0 means nobody in the team knows the technology. Options A and C were used in the minimal login POCs (section 6). Options B and D are scored on paper.
 
 | Criterion (weight) | A: PostgreSQL | B: MySQL/MariaDB | C: MongoDB | D: SQLite |
 | --- | --- | --- | --- | --- |
@@ -58,7 +58,7 @@ Rationale for the main scores:
 - **Security**: PostgreSQL offers fine-grained roles, TLS and extensions such as pgcrypto. In every case, OAuth2 tokens will be encrypted by the application before being stored (see SEC-CRYPTO if that feature is selected). The database then only sees ciphertext.
 - **Integrity**: a unique constraint on (hook, event identifier) directly prevents an event from being processed twice, even with two workers running.
 - **Team skills**: the team has some experience with PostgreSQL and none with MySQL or MongoDB.
-- **MongoDB**: a very good fit for workflows, but the lack of official support in the Django ORM rules it out for this project. It is not a bad choice in general.
+- **MongoDB**: a very good fit for workflows, but the lack of official support in the Django ORM rules it out for this project. It is not a bad choice in general. Without foreign keys, every reference between documents (a workflow and its owner, for example) must be checked by the application.
 
 ## 5. Data model sketch
 
@@ -85,20 +85,20 @@ Design notes:
 
 ## 6. Practical evidence (POCs)
 
-Each POC must be committed to the repository under `poc/persistence/<option>/`, with a short README of the results.
+Options A and C were each used by a minimal login server in `poc/`, which stores a demo user and checks its password. Options B and D were not built: they are compared on paper only.
 
-| POC | Goal | Result |
-| --- | --- | --- |
-| A1 | Django models `workflow`, `workflow_node`, `workflow_edge` on PostgreSQL, with a workflow containing 4 reactions and one condition | to be completed |
-| A2 | query on a JSONB field of the node parameters | to be completed |
-| A3 | two workers insert the same event: the unique constraint keeps only one | to be completed |
-| A4 | `pg_dump` backup, then restore into a fresh container | to be completed |
-| C1 | same workflow stored as a MongoDB document, comparison of reading and validation | to be completed |
-| D1 | concurrent write test on SQLite (server + worker) | to be completed |
+| Option | Evidence | Where | Observed result |
+| --- | --- | --- | --- |
+| A: PostgreSQL | users stored in Django's relational tables | `poc/1-react-expo-django-postgres` | Login checked against PostgreSQL (200 and 401). Tables created by Django migrations at startup; the unique username is enforced by the database. |
+| C: MongoDB | users stored as documents in the `users` collection | `poc/2-angular-ionic-spring-mongo` | Unique username declared as an index by the application (`@Indexed(unique = true)`). Results to record after the first run. |
+| B: MySQL / MariaDB | none, compared on paper | | |
+| D: SQLite | none, compared on paper | | |
+
+Still to verify at the start of the MVP, on PostgreSQL: storage of a workflow with a condition and 4 reactions, a JSONB query on node parameters, event deduplication under concurrency, and backup and restore with `pg_dump`.
 
 ## 7. Decision
 
-**Provisional choice: PostgreSQL, with a hybrid relational + JSONB model.**
+**Choice: PostgreSQL, with a hybrid relational + JSONB model.**
 
 Reasons:
 
@@ -112,4 +112,4 @@ Accepted consequences:
 - some `django.contrib.postgres` features tie us to PostgreSQL. Switching engines would require adaptation;
 - SQLite may still be used for some fast tests, but integration tests run on PostgreSQL.
 
-This decision will be reviewed after the POCs, and any change will be documented with its reason and consequences.
+The POC confirmed that the stack works end to end on PostgreSQL. The workflow-specific properties listed in section 6 are the first things to verify in the MVP. Any later change will be documented with its reason and consequences.

@@ -1,0 +1,43 @@
+// Translations of the mobile flow, in the two languages required by the subject
+export const messages = {
+  en: {
+    title: "AREA",
+    serverAddress: "Server address",
+    testAndSave: "Test and save",
+    serverOk: "Server reachable.",
+    login: "Sign in",
+    register: "Create an account",
+    switchToRegister: "No account yet? Create one",
+    switchToLogin: "Already have an account? Sign in",
+    username: "Username",
+    email: "Email address",
+    password: "Password",
+    logout: "Sign out",
+    workflows: "My workflows",
+    noWorkflows: "No workflow yet. Workflows are created from the web client.",
+    refresh: "Refresh",
+    networkError: "Cannot reach the server.",
+    language: "Français",
+  },
+  fr: {
+    title: "AREA",
+    serverAddress: "Adresse du serveur",
+    testAndSave: "Tester et enregistrer",
+    serverOk: "Serveur joignable.",
+    login: "Se connecter",
+    register: "Créer un compte",
+    switchToRegister: "Pas encore de compte ? Créez-en un",
+    switchToLogin: "Déjà un compte ? Connectez-vous",
+    username: "Nom d'utilisateur",
+    email: "Adresse e-mail",
+    password: "Mot de passe",
+    logout: "Se déconnecter",
+    workflows: "Mes workflows",
+    noWorkflows: "Aucun workflow. Les workflows se créent depuis le client web.",
+    refresh: "Actualiser",
+    networkError: "Impossible de joindre le serveur.",
+    language: "English",
+  },
+} as const;
+
+export type Locale = keyof typeof messages;
