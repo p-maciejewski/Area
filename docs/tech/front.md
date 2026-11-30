@@ -42,7 +42,7 @@ Each option gets a score from 1 to 5 per criterion, then the total is weighted. 
 
 ## 4. Comparison
 
-Scores from 1 (poor) to 5 (excellent). For team skills, 0 means nobody in the team knows the technology. Options A and C were tested with a minimal login page (section 5). Options B and D are scored on paper.
+Scores from 1 (poor) to 5 (excellent). For team skills, 0 means nobody in the team knows the technology. Options A and C were built in the POCs (section 5) and their scores take the observations into account. Options B and D are scored on paper.
 
 | Criterion (weight) | A: React + RN | B: RN Web + RN | C: Angular + Ionic | D: React + Flutter |
 | --- | --- | --- | --- | --- |
@@ -61,23 +61,36 @@ Option A comes first, mainly thanks to accessibility and the builder. Team skill
 
 Rationale for the main scores:
 
-- **Security**: React escapes content by default (XSS risk mostly comes from `dangerouslySetInnerHTML`). Angular adds built-in sanitization and XSRF support in its HTTP client. On mobile, React Native (`expo-secure-store`) and Flutter store tokens encrypted with the Android Keystore. Option C was first scored 5 for Angular's web protections, then lowered to 4: Capacitor's standard storage plugin (`@capacitor/preferences`) keeps data in Android SharedPreferences, which are not encrypted, so secure token storage needs a community plugin.
+- **Security**: React escapes content by default (XSS risk mostly comes from `dangerouslySetInnerHTML`). Angular adds built-in sanitization and XSRF support in its HTTP client. On mobile, React Native (`expo-secure-store`) and Flutter store tokens encrypted with the Android Keystore. Option C was first scored 5 for Angular's web protections, then lowered to 4: POC 2 stores its token with Capacitor's standard plugin (`@capacitor/preferences`), which keeps data in Android SharedPreferences without encryption; an encrypted store needs a community plugin.
 - **Accessibility**: semantic HTML (options A, C) is the easiest way to reach WCAG AA. React Native Web maps accessibility props to ARIA, but with less control.
-- **Code sharing**: option B shares almost everything, option D nothing.
+- **Code sharing**: option B shares almost everything, option D nothing. In POC 1, the API client logic and the translations were copied between the React and Expo apps: a shared package removes that duplication (first task of the MVP).
 - **Builder**: React Flow (React DOM) and Flutter solutions are mature. In option B, the builder would be a separate web-only island.
 
 ## 5. Practical evidence (POCs)
 
-Options A and C were each tested with a minimal stack in `poc/`: a login page on the web and on mobile, sending one request (`POST /api/login`) to a server that checks the password in a database. The goal is to check that each technology works end to end and to compare the effort, not to build features. Options B and D were not built: they are compared on paper only.
+Options A and C were each built as part of a complete stack, in `poc/`. Both stacks implement the same mini application (registration, login, list of workflows, creation on the web, enabling and disabling on web and mobile, English and French) against the same OpenAPI contract (`poc/shared/openapi.yaml`), so the clients can be compared on equal terms. Options B and D were not built: they are compared on paper only.
 
 | Option | Evidence | Where | Observed result |
 | --- | --- | --- | --- |
-| A: React + React Native | POC 1, web and mobile login pages | `poc/1-react-expo-django-postgres/web`, `.../mobile` | Web production build: 220 kB JS (69 kB gzip). Expo app type-checked and bundled for Android. Plain HTTP to the local server needs one option in `app.json`. |
-| C: Angular + Ionic | POC 2, web and mobile login pages | `poc/2-angular-ionic-spring-mongo/web`, `.../mobile` | Web production build: 99 kB (30 kB gzip), smaller than React. Ionic app built (537 kB of web assets) and Android project generated; the page renders in a WebView. Plain HTTP needs the `CapacitorHttp` plugin and a manifest change. |
+| A: React + React Native | POC 1, web and mobile clients | `poc/1/web`, `poc/1/mobile` | Web production build: 224 kB JS (70 kB gzip). Expo app type-checked and bundled for Android (1.5 MB Hermes bytecode). Token stored encrypted with `expo-secure-store`. Plain HTTP to the local server needs one option in `app.json`. |
+| C: Angular + Ionic | POC 2, web and mobile clients | `poc/2/web`, `poc/2/mobile` | Web production build: 144 kB initial (43 kB gzip). Ionic app built (596 kB of web assets, over Angular's default budget) and Android project generated. The app renders in a WebView. Token stored with `@capacitor/preferences`, not encrypted. Plain HTTP needs the `CapacitorHttp` plugin and a manifest change. |
 | B: React Native Web + React Native | none, compared on paper | | Rejected on the accessibility and builder criteria (section 4). |
 | D: React + Flutter | none, compared on paper | | Rejected because no code can be shared between the clients. |
 
-Measurements still to take after running the POCs with Docker (recorded in `poc/RESULTS.md`): login working in the APK, APK size, Lighthouse accessibility score of the login page.
+Measurements still to take with Docker and the Android SDK (recorded in `poc/RESULTS.md`):
+
+| Measurement | A | C |
+| --- | --- | --- |
+| Lighthouse accessibility score of the web client (production build) | | |
+| axe issues by severity, web | | |
+| APK size, built by `docker compose up --build` | | |
+| TalkBack check of the main flow, mobile | | |
+
+Questions the POCs answer:
+
+1. **Is the web client accessible enough?** Both A and C use semantic HTML; the Lighthouse and axe measurements above settle the comparison.
+2. **Can the APK be produced by Docker Compose?** Yes for both stacks: a `mobile` service builds the APK and the web client serves it on `/client.apk`.
+3. **Can the clients share code?** Partly verified: same language and same API client in A, but copied rather than shared. The shared package is the first task of the MVP.
 
 ## 6. Decision
 
@@ -104,7 +117,7 @@ We first leaned towards option B (React Native Web + React Native) for its singl
 ### Rejected options
 
 - **React Native Web + React Native**: rejected for this project because web accessibility and the builder are harder to deliver through the React Native abstraction layer. Its single codebase does not make up for that.
-- **Angular + Ionic**: rejected because it scores lower, the mobile app renders in a WebView, and Capacitor's standard storage is not encrypted. Angular produced a smaller web bundle than React in the POCs, which is not decisive for this project.
+- **Angular + Ionic**: rejected because it scores lower, the mobile app renders in a WebView, and POC 2 showed that its standard token storage is not encrypted. Angular produced a smaller web bundle than React in the POCs, which is not decisive for this project.
 - **React + Flutter**: rejected because nothing could be shared between the clients and the team knows Flutter less.
 
 This decision may still be revised if evidence invalidates it, and any change will be documented with its reason and consequences.

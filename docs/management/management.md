@@ -2,15 +2,17 @@
 
 ## 1. Summary
 
-We work with a **Kanban flow organised around the 3 project milestones** (Plan, MVP, Final), tracked in a single **GitHub Project**. Work items are **GitHub issues** created from custom templates (bug, feature). Quality rules are enforced locally by **Lefthook** git hooks and remotely by the CI and branch protection. Team knowledge (research, meeting notes, decisions in progress) lives in an **Obsidian** vault.
+We work with a **Kanban flow organised around the 3 project milestones** (Plan, MVP, Final), tracked in a single **GitHub Project**. Work items are **GitHub issues** created from custom templates (bug, feature). Quality rules are enforced locally by **Lefthook** git hooks and remotely by the CI and branch protection. The API is tested by hand with a shared **Bruno** collection. Team knowledge (research, meeting notes, decisions in progress) lives in an **Obsidian** vault.
 
 | Need | Tool |
 | --- | --- |
 | Planning and task tracking | GitHub Project (board + roadmap views) |
 | Milestones | GitHub milestones: Plan, MVP, Final |
 | Work items | GitHub issues with custom templates (bug report, feature request) |
-| Local quality checks | Lefthook (commit message, build, conflict markers, branch) |
-| Remote quality checks | GitHub Actions (lint, tests, build) + GitHub rulesets protecting `main` and `dev` and enforcing branch names |
+| Local quality checks | Lefthook (protected branch, conflict markers, secrets, commit message) |
+| Remote quality checks | GitHub rulesets protecting `main` and `dev`; GitHub Actions checking pull request titles today, plus lint, tests, build and secret scanning from the MVP |
+| Manual API testing | Bruno collection committed in `api/Area/` |
+| Knowledge base | Obsidian vault in `docs/notes/` |
 
 ## 2. Method
 
@@ -72,25 +74,22 @@ Each issue carries the information the subject requires for a task breakdown (ac
 
 ### Issue templates
 
-Custom templates live in `.github/ISSUE_TEMPLATE/` as GitHub issue forms, so every issue is created with the same structure.
+Custom templates live in `.github/ISSUE_TEMPLATE/` as GitHub issue forms, so every issue is created with the same structure. Blank issues are disabled (`config.yml`).
 
-**Bug report** (`bug_report.yml`):
+**Bug report** (`bug_report.yml`), title prefixed with `fix: `, label `bug`:
 
 - description of the problem;
 - steps to reproduce;
 - expected and actual behaviour;
-- affected area (server, web, mobile, infra);
-- environment (browser, Android version, commit);
-- label `bug` added automatically.
+- commit or branch where it happens.
 
-**Feature request** (`feature_request.yml`):
+**Feature request** (`feature_request.yml`), title prefixed with `feat: `, label `enhancement`:
 
-- user need (who wants what, and why);
-- acceptance criteria, written so they can be observed;
-- affected area;
-- related additional feature, if any;
-- dependencies (`Blocked by #...`);
-- label `feature` added automatically.
+- need: the problem the feature solves;
+- proposed solution;
+- tasks, as a checklist of small steps.
+
+The assignee, milestone, dates, area and related additional feature are set in the GitHub Project fields, not in the issue body. Dependencies are written in the body as `Blocked by #12`.
 
 ## 4. Git workflow
 
@@ -100,77 +99,67 @@ Custom templates live in `.github/ISSUE_TEMPLATE/` as GitHub issue forms, so eve
 | --- | --- | --- |
 | `main` | stable version, delivered at each milestone | `dev`, through a pull request |
 | `dev` | integration branch, where finished work is gathered | work branches, through pull requests |
-| `<type>/<issue-number>-<short-description>` | one branch per issue, created from `dev` | |
+| `<type>/<short-description>` | one branch per task, created from `dev` | |
 
-Examples of work branches: `feat/42-workflow-validation`, `fix/57-oauth-refresh`, `docs/12-tech-choice-backend`.
+Branch names are in lowercase with dashes, and the type is the same as for commits. Examples: `feat/workflow-validation`, `fix/oauth-refresh`, `docs/plan-docs`, `ci/leaks`.
 
 ### GitHub rulesets
 
 Repository rulesets enforce the workflow on the GitHub side, so the rules apply even when a local hook is skipped:
 
 - **`main` and `dev` are protected**: no direct push, no force push, no deletion; every change goes through a pull request;
-- **the CI must pass** (lint, tests, build) before a pull request can be merged;
+- **required checks must pass** before a pull request can be merged: today the pull request title check, and from the MVP the lint, tests, build and secret scan;
 - **at least one approval** from another member is required;
-- **branch names must follow the convention** `<type>/<issue-number>-<short-description>`, where `<type>` is one of `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`.
+- **branch names must follow the convention** `<type>/<short-description>`, where `<type>` is one of the commit types (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`...).
 
 ### Pull requests and commits
 
+- Pull request titles follow the commit format; the `Conventional checks` workflow rejects the others.
 - Pull requests reference their issue (`Closes #42`) so the board updates automatically.
 - At least one other member reviews each pull request before it is merged.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): `feat(server): validate workflow references`, `fix(mobile): keep server address after restart`.
 
 ## 5. Lefthook
 
-Lefthook runs git hooks defined in a single `lefthook.yml` file at the repository root. Every member installs it once with `lefthook install`.
+Lefthook runs the git hooks defined in `.lefthook.yml` at the repository root. Each check is a small script in `.lefthook/`. Every member installs the hooks once with `lefthook install` (see `CONTRIBUTING.md`).
 
-| Hook | Check | Why |
-| --- | --- | --- |
-| `commit-msg` | the message follows Conventional Commits | readable history, changelog generation later |
-| `pre-commit` | no merge conflict markers left in staged files | avoid committing a half-resolved merge |
-| `pre-commit` | the changed part of the code compiles and passes the linter (server, web, mobile) | broken code never reaches a commit |
-| `pre-push` | the branch is not `main` or `dev` and follows the naming convention | changes always go through a pull request on the right branch |
+| Hook | Script | Check | Status |
+| --- | --- | --- | --- |
+| `pre-commit` | `branch.sh` | no direct commit on a protected branch | active (`main`, `master`); `dev` to add |
+| `pre-commit` | `conflict.sh` | no merge conflict markers left in staged files | active |
+| `pre-commit` | `secrets.sh` | no secret in staged changes, checked by gitleaks | active |
+| `pre-commit` | `files.sh` | no forbidden files (binaries, build outputs, archives) | placeholder, to complete at the start of the MVP |
+| `commit-msg` | `commit.sh` | the message follows Conventional Commits, first line of 72 characters at most | active |
+| `pre-push` | `build.sh` | the project builds before pushing | placeholder, to complete once the real project exists |
 
-Example configuration (paths assume a monorepo with `server/`, `web/` and `mobile/` folders, to be adapted):
+**Limit**: local hooks can be skipped with `--no-verify`. They are a fast feedback for members, not a guarantee. The guarantee comes from the GitHub rulesets on `main` and `dev` and from the required checks of each pull request.
 
-```yaml
-commit-msg:
-  commands:
-    conventional-commit:
-      run: |
-        # Reject commit messages that do not follow Conventional Commits
-        head -n1 {1} | grep -Eq '^(feat|fix|docs|style|refactor|test|chore|ci|build|perf)(\([a-z0-9-]+\))?!?: .+' \
-          || { echo "Commit message must follow Conventional Commits, e.g. 'feat(server): add hook scheduler'"; exit 1; }
+## 6. API testing with Bruno
 
-pre-commit:
-  parallel: true
-  commands:
-    conflict-markers:
-      run: |
-        # Block commits that still contain merge conflict markers
-        if grep -nE '^(<<<<<<<|>>>>>>>)( |$)' {staged_files}; then
-          echo "Merge conflict markers found"; exit 1
-        fi
-    server-check:
-      glob: "server/**/*.py"
-      run: cd server && ruff check . && python -m compileall -q .
-    web-check:
-      glob: "web/**/*.{ts,tsx}"
-      run: cd web && npx eslint . && npx tsc --noEmit
-    mobile-check:
-      glob: "mobile/**/*.{ts,tsx}"
-      run: cd mobile && npx eslint . && npx tsc --noEmit
+[Bruno](https://www.usebruno.com) is an open-source API client. Unlike Postman, it stores each request as a plain text `.bru` file, so the collection lives in the repository, is versioned with the code and is reviewed in pull requests like any other file.
 
-pre-push:
-  commands:
-    branch-check:
-      run: |
-        # Forbid direct pushes to protected branches and enforce the branch naming convention
-        branch=$(git rev-parse --abbrev-ref HEAD)
-        if [ "$branch" = "main" ] || [ "$branch" = "dev" ]; then
-          echo "Direct push to $branch is forbidden, open a pull request"; exit 1
-        fi
-        echo "$branch" | grep -Eq '^(feat|fix|docs|refactor|test|chore|ci)/[0-9]+-[a-z0-9-]+$' \
-          || { echo "Branch name must look like 'feat/42-short-description'"; exit 1; }
-```
+### Why Bruno
 
-**Limit**: local hooks can be skipped with `--no-verify`. They are a fast feedback for members, not a guarantee. The guarantee comes from the CI and the GitHub rulesets on `main` and `dev`, which run the same checks on every pull request and make a failure visible on it, as the subject requires for the MVP.
+| Need | How Bruno answers it |
+| --- | --- |
+| Every member tests the same requests | the collection is committed in `api/Area/` and shared through Git |
+| Clients and server are built in parallel | client developers can call the real endpoints before their screens exist |
+| No secret in the repository | sensitive values come from a local `api/Area/.env` file, ignored by Git |
+| No account or cloud sync | the collection is only files on disk |
+
+### Rules
+
+- Every endpoint already tested is in `api/Area/`, organised in folders that follow the API (auth, services, workflows...).
+- A pull request that adds or changes an endpoint also adds or updates its Bruno request.
+- The base URL is a variable of the `local` environment, so the same requests work against another server.
+- Passwords, tokens and OAuth secrets are never written in a `.bru` file: they are read from `api/Area/.env` with `{{process.env.VARIABLE}}`, and listed with harmless placeholders in `.env.example`.
+
+The OpenAPI description served by the server remains the contract between clients and server. Bruno is a convenience for manual testing: it does not replace the OpenAPI description nor the automated tests.
+
+## 7. Obsidian
+
+The Obsidian vault in `docs/notes/` is the team's working knowledge base: research notes and POC findings before they become official documents, notes of the weekly sync (decisions, blocked tasks, changes of plan), and the progress of each member's architecture question.
+
+- The vault is committed, so every member sees the same content; the personal workspace files of `.obsidian/` are ignored by Git.
+- Official deliverables (technology selection documents, ADRs, README, CONTRIBUTING) stay as plain Markdown files in `docs/` and at the root, readable without Obsidian.
+- No secret, token or personal data is written in the vault, since it is committed and scanned by gitleaks.

@@ -38,7 +38,7 @@ Each option gets a score from 1 to 5 per criterion, then the total is weighted. 
 
 ## 4. Comparison
 
-Scores from 1 (poor) to 5 (excellent). For team skills, 0 means nobody in the team knows the technology. Options A and C were tested with a minimal login server (section 6). Option B is scored on paper.
+Scores from 1 (poor) to 5 (excellent). For team skills, 0 means nobody in the team knows the technology. Options A and C were built in the POCs (section 6) and their scores take the observations into account. Option B is scored on paper.
 
 | Criterion (weight) | A: Django + DRF | B: NestJS | C: Spring Boot |
 | --- | --- | --- | --- |
@@ -58,7 +58,7 @@ Rationale for the main scores:
 - **OpenAPI**: all three rely on a mature library (drf-spectacular, `@nestjs/swagger`, springdoc).
 - **Background jobs**: NestJS integrates directly with BullMQ. Django works very well with Celery + Redis, but it adds one more component to deploy.
 - **Team skills**: nobody in the team knows Spring Boot, which offsets its strengths in security and authentication.
-- **Productivity**: confirmed by the POCs. The Django login server fits in two small files and reuses Django's built-in user table and password hashing. The Spring Boot one needs a `pom.xml`, an application class, an entity, a repository and a controller, and its first start failed on a Maven dependency issue: an example of the configuration cost scored here.
+- **Productivity**: confirmed by the POCs. Django needed one small extension (Bearer scheme) and one exception handler to match the contract. Spring Boot needed an extra springdoc setting, and a dependency declared with the wrong scope stopped the server from starting: an example of the configuration cost scored here.
 
 ## 5. Running hooks in the background
 
@@ -70,19 +70,26 @@ Hooks must run with no client open and without processing the same event twice. 
 | Looping Django command | a `manage.py run_hooks` command in its own container | very simple, no external component | scheduling and error recovery must be written by hand |
 | django-q2 or Huey | lighter task queue, can use the database as broker | fewer components than Celery | smaller ecosystem |
 
-Choice: **Celery + Redis**, because it cleanly separates workflow execution from the HTTP server. Event deduplication is guaranteed by a unique constraint on `(workflow, event_id)` in the database, independently of the broker: Redis may deliver a message twice, the database still records it once. This is to verify with a real worker at the start of the MVP.
+Choice: **Celery + Redis**, because it cleanly separates workflow execution from the HTTP server. Event deduplication is guaranteed by a unique constraint on `(workflow, event_id)` in the database, independently of the broker: Redis may deliver a message twice, the database still records it once. POC 1 verifies it with a real worker (section 6).
 
 ## 6. Practical evidence (POCs)
 
-Options A and C were each tested with a minimal stack in `poc/`: one request, `POST /api/login`, which checks a password against the database and answers 200 or 401. Option B was not built: it is compared on paper only.
+Options A and C were each built as part of a complete stack, in `poc/`. Both servers implement the same OpenAPI contract (`poc/shared/openapi.yaml`), and the same end-to-end script (`poc/shared/check_api.mjs`, 12 checks) runs against either of them. Option B was not built: it is compared on paper only.
 
 | Option | Evidence | Where | Observed result |
 | --- | --- | --- | --- |
-| A: Django | POC 1 login server on PostgreSQL | `poc/1-react-expo-django-postgres/server` | Right password: 200; wrong password: 401. Demo user created at startup with Django's `createsuperuser`, not duplicated on restart. The same user gives access to the built-in admin. |
-| C: Spring Boot | POC 2 login server on MongoDB | `poc/2-angular-ionic-spring-mongo/server` | Same request implemented with Spring Data MongoDB and BCrypt. Results to record after the first run. |
+| A: Django + DRF | POC 1 server | `poc/1/server` | 10/10 tests pass on PostgreSQL; `check_api.mjs` 12/12. |
+| A: OpenAPI contract | test comparing the generated description with the shared contract | `poc/1/server/workflows/test_contract.py` | Pass: same routes, status codes and required response fields. |
+| A: OIDC | Google login with django-allauth | `poc/1/server/workflows/tests.py` (`OidcLoginTests`) | Redirect with `state` and PKCE `S256`; a callback with a forged `state` logs nobody in. One setting enables PKCE. |
+| A: hooks | Celery worker with Redis | `poc/1/server/run_hook_poc.sh` | The same event queued twice while no worker runs: one processed event, one execution after the worker starts. |
+| C: Spring Boot | POC 2 server | `poc/2/server` | Same contract implemented with springdoc and a contract test (`ApiTests.java`). First start failed on a dependency scope error (fixed). Test results to record after `mvn test`. |
 | B: NestJS | none, compared on paper | | |
 
-Still to verify at the start of the MVP, on the selected stack: OpenAPI generation with drf-spectacular, OIDC login with django-allauth, and hooks with a Celery worker.
+Answers to the questions of this document:
+
+1. **How much work does a complete OpenAPI description take?** With drf-spectacular, one decorator per view plus one extension for the Bearer scheme. With springdoc, one annotation per response plus a setting to remove generic responses.
+2. **Do OIDC and OAuth2 work easily with the chosen library?** OIDC with PKCE works with django-allauth and one setting; the service OAuth2 flows are part of the MVP.
+3. **Does the hook run with no client and no duplicates after a restart?** Yes: queued events survive while no worker runs, and duplicates are rejected by the database constraint.
 
 ## 7. Decision
 
@@ -100,4 +107,4 @@ Accepted consequences:
 - Redis and a Celery worker added to Docker Compose;
 - Django used as an API only, without its HTML templates.
 
-The POC confirmed that the stack works end to end. The OpenAPI, OIDC and hook points listed in section 6 are the first things to verify in the MVP. Any later change will be documented with its reason and consequences.
+POC 1 confirmed this choice on the riskiest points (contract, OIDC, hooks). Any later change will be documented with its reason and consequences.

@@ -40,7 +40,7 @@ Constraints:
 
 ## 4. Comparison
 
-Scores from 1 (poor) to 5 (excellent). For team skills, 0 means nobody in the team knows the technology. Options A and C were used in the minimal login POCs (section 6). Options B and D are scored on paper.
+Scores from 1 (poor) to 5 (excellent). For team skills, 0 means nobody in the team knows the technology. Options A and C were used in the POCs (section 6) and their scores take the observations into account. Options B and D are scored on paper.
 
 | Criterion (weight) | A: PostgreSQL | B: MySQL/MariaDB | C: MongoDB | D: SQLite |
 | --- | --- | --- | --- | --- |
@@ -58,7 +58,7 @@ Rationale for the main scores:
 - **Security**: PostgreSQL offers fine-grained roles, TLS and extensions such as pgcrypto. In every case, OAuth2 tokens will be encrypted by the application before being stored (see SEC-CRYPTO if that feature is selected). The database then only sees ciphertext.
 - **Integrity**: a unique constraint on (hook, event identifier) directly prevents an event from being processed twice, even with two workers running.
 - **Team skills**: the team has some experience with PostgreSQL and none with MySQL or MongoDB.
-- **MongoDB**: a very good fit for workflows, but the lack of official support in the Django ORM rules it out for this project. It is not a bad choice in general. Without foreign keys, every reference between documents (a workflow and its owner, for example) must be checked by the application.
+- **MongoDB**: a very good fit for workflows, but the lack of official support in the Django ORM rules it out for this project. It is not a bad choice in general. Without foreign keys, every reference between documents (a workflow and its owner, for example) must be checked by the application; the POC 2 script `poc/2/db/check_mongo.js` demonstrates it.
 
 ## 5. Data model sketch
 
@@ -85,16 +85,19 @@ Design notes:
 
 ## 6. Practical evidence (POCs)
 
-Options A and C were each used by a minimal login server in `poc/`, which stores a demo user and checks its password. Options B and D were not built: they are compared on paper only.
+Options A and C were each used in a complete stack, in `poc/`. Options B and D were not built: they are compared on paper only.
 
 | Option | Evidence | Where | Observed result |
 | --- | --- | --- | --- |
-| A: PostgreSQL | users stored in Django's relational tables | `poc/1-react-expo-django-postgres` | Login checked against PostgreSQL (200 and 401). Tables created by Django migrations at startup; the unique username is enforced by the database. |
-| C: MongoDB | users stored as documents in the `users` collection | `poc/2-angular-ionic-spring-mongo` | Unique username declared as an index by the application (`@Indexed(unique = true)`). Results to record after the first run. |
+| A: PostgreSQL | workflow with 1 trigger, 1 condition and 4 reactions stored as rows (nodes and edges) | `poc/1/db/run_poc.sh` | Pass: 6 nodes, 5 edges, 4 reactions. The model sets no maximum on the number of reactions. |
+| A: PostgreSQL | query on a JSONB node parameter | same script | Pass: the query is served by the GIN index (`Bitmap Index Scan on workflow_node_params_gin`). |
+| A: PostgreSQL | two concurrent transactions insert the same event | same script | Pass: one transaction succeeds, the other is rejected by the unique constraint; one event stored. |
+| A: PostgreSQL | `pg_dump` backup restored into an empty database | same script | Pass: identical row counts in every table. |
+| A: PostgreSQL | Django server and Celery worker on PostgreSQL | `poc/1/server` | Pass: 10/10 server tests and the hook deduplication with a real worker. |
+| C: MongoDB | same workflow as one document, nested parameter query, unique index for events, reference to a missing user | `poc/2/db/check_mongo.js` | Script ready; results to record after the first run. The missing-user check is designed to show the lack of referential integrity. |
+| C: MongoDB | Spring Boot server with Spring Data MongoDB | `poc/2/server` | Same contract implemented; test results to record after `mvn test`. |
 | B: MySQL / MariaDB | none, compared on paper | | |
-| D: SQLite | none, compared on paper | | |
-
-Still to verify at the start of the MVP, on PostgreSQL: storage of a workflow with a condition and 4 reactions, a JSONB query on node parameters, event deduplication under concurrency, and backup and restore with `pg_dump`.
+| D: SQLite | none, compared on paper | | Used only as a fallback when the Django server starts without `POSTGRES_DB`. |
 
 ## 7. Decision
 
@@ -112,4 +115,4 @@ Accepted consequences:
 - some `django.contrib.postgres` features tie us to PostgreSQL. Switching engines would require adaptation;
 - SQLite may still be used for some fast tests, but integration tests run on PostgreSQL.
 
-The POC confirmed that the stack works end to end on PostgreSQL. The workflow-specific properties listed in section 6 are the first things to verify in the MVP. Any later change will be documented with its reason and consequences.
+POC 1 confirmed the four properties this choice relies on (relational storage of workflows, JSONB queries, deduplication under concurrency, backup and restore). Any later change will be documented with its reason and consequences.
