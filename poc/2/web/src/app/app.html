@@ -1,0 +1,67 @@
+<main>
+  <header>
+    <h1>{{ t().title }}</h1>
+    <label for="language">{{ t().language }}</label>
+    <select id="language" [value]="locale()" (change)="locale.set($any(value($event)))">
+      <option value="en">English</option>
+      <option value="fr">Français</option>
+    </select>
+  </header>
+
+  @if (!token()) {
+    <form (submit)="authenticate($event)" aria-labelledby="auth-title">
+      <h2 id="auth-title">{{ mode() === "login" ? t().login : t().register }}</h2>
+      <label for="username">{{ t().username }}</label>
+      <input id="username" autocomplete="username" required [value]="username()" (input)="username.set(value($event))" />
+      @if (mode() === "register") {
+        <label for="email">{{ t().email }}</label>
+        <input id="email" type="email" autocomplete="email" [value]="email()" (input)="email.set(value($event))" />
+      }
+      <label for="password">{{ t().password }}</label>
+      <input
+        id="password"
+        type="password"
+        required
+        [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
+        [value]="password()"
+        (input)="password.set(value($event))"
+      />
+      @if (error()) {
+        <p role="alert" class="error">{{ error() }}</p>
+      }
+      <button type="submit">{{ mode() === "login" ? t().login : t().register }}</button>
+      <button type="button" class="link" (click)="mode.set(mode() === 'login' ? 'register' : 'login')">
+        {{ mode() === "login" ? t().switchToRegister : t().switchToLogin }}
+      </button>
+    </form>
+  } @else {
+    <section aria-labelledby="workflows-title">
+      <h2 id="workflows-title">{{ t().workflows }}</h2>
+      <form (submit)="create($event)">
+        <label for="workflow-name">{{ t().newWorkflow }}</label>
+        <input id="workflow-name" required [value]="workflowName()" (input)="workflowName.set(value($event))" />
+        <button type="submit">{{ t().create }}</button>
+      </form>
+      @if (error()) {
+        <p role="alert" class="error">{{ error() }}</p>
+      }
+      @if (workflows().length === 0) {
+        <p>{{ t().noWorkflows }}</p>
+      } @else {
+        <ul>
+          @for (workflow of workflows(); track workflow.id) {
+            <li>
+              <span>{{ workflow.name }}</span>
+              <span> ({{ workflow.enabled ? t().enabled : t().disabled }})</span>
+              <button type="button" [attr.aria-pressed]="workflow.enabled" (click)="toggle(workflow)">
+                {{ workflow.enabled ? t().disable : t().enable }}
+                <span class="visually-hidden"> {{ workflow.name }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+      <button type="button" (click)="logout()">{{ t().logout }}</button>
+    </section>
+  }
+</main>

@@ -1,0 +1,84 @@
+<ion-app>
+  <ion-header>
+    <ion-toolbar>
+      <ion-title>{{ t().title }}</ion-title>
+      <ion-button slot="end" fill="clear" (click)="locale.set(locale() === 'en' ? 'fr' : 'en')">
+        {{ t().language }}
+      </ion-button>
+    </ion-toolbar>
+  </ion-header>
+
+  <ion-content class="ion-padding">
+    @if (message()) {
+      <p role="status" class="message">{{ message() }}</p>
+    }
+
+    @if (!token()) {
+      <ion-list>
+        <ion-item>
+          <ion-input
+            [label]="t().serverAddress"
+            labelPlacement="stacked"
+            [value]="serverUrl()"
+            (ionInput)="serverUrl.set($any($event).detail.value ?? '')"
+          ></ion-input>
+        </ion-item>
+      </ion-list>
+      <ion-button expand="block" fill="outline" (click)="saveServer()">{{ t().testAndSave }}</ion-button>
+
+      <h2>{{ mode() === "login" ? t().login : t().register }}</h2>
+      <ion-list>
+        <ion-item>
+          <ion-input
+            [label]="t().username"
+            labelPlacement="stacked"
+            autocomplete="username"
+            [value]="username()"
+            (ionInput)="username.set($any($event).detail.value ?? '')"
+          ></ion-input>
+        </ion-item>
+        @if (mode() === "register") {
+          <ion-item>
+            <ion-input
+              [label]="t().email"
+              labelPlacement="stacked"
+              type="email"
+              [value]="email()"
+              (ionInput)="email.set($any($event).detail.value ?? '')"
+            ></ion-input>
+          </ion-item>
+        }
+        <ion-item>
+          <ion-input
+            [label]="t().password"
+            labelPlacement="stacked"
+            type="password"
+            [value]="password()"
+            (ionInput)="password.set($any($event).detail.value ?? '')"
+          ></ion-input>
+        </ion-item>
+      </ion-list>
+      <ion-button expand="block" (click)="authenticate()">
+        {{ mode() === "login" ? t().login : t().register }}
+      </ion-button>
+      <ion-button expand="block" fill="clear" (click)="mode.set(mode() === 'login' ? 'register' : 'login')">
+        {{ mode() === "login" ? t().switchToRegister : t().switchToLogin }}
+      </ion-button>
+    } @else {
+      <h2>{{ t().workflows }}</h2>
+      <ion-list>
+        @for (workflow of workflows(); track workflow.id) {
+          <ion-item>
+            <ion-toggle [checked]="workflow.enabled" (ionChange)="toggle(workflow, $any($event).detail.checked)">
+              {{ workflow.name }}
+            </ion-toggle>
+          </ion-item>
+        } @empty {
+          <ion-item><ion-label>{{ t().noWorkflows }}</ion-label></ion-item>
+        }
+      </ion-list>
+      <ion-button expand="block" fill="outline" (click)="refresh()">{{ t().refresh }}</ion-button>
+      <ion-button expand="block" (click)="logout()">{{ t().logout }}</ion-button>
+    }
+  </ion-content>
+</ion-app>

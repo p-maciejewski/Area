@@ -1,0 +1,185 @@
+openapi: 3.0.3
+info:
+  title: AREA POC API
+  version: 1.0.0
+  description: >
+    Common contract implemented by the three POC servers (Django, NestJS, Spring Boot).
+    Every client of every POC talks to its server through this contract only.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Error:
+      type: object
+      required: [detail]
+      properties:
+        detail: {type: string}
+    RegisterRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: {type: string, maxLength: 150}
+        email: {type: string, format: email}
+        password: {type: string, minLength: 8}
+    RegisterResponse:
+      type: object
+      required: [id, username, token]
+      properties:
+        id: {type: string}
+        username: {type: string}
+        token: {type: string}
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: {type: string}
+        password: {type: string}
+    TokenResponse:
+      type: object
+      required: [token]
+      properties:
+        token: {type: string}
+    Workflow:
+      type: object
+      required: [id, name, enabled, created_at]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        enabled: {type: boolean}
+        created_at: {type: string, format: date-time}
+    CreateWorkflowRequest:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255}
+    WorkflowEnabledRequest:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
+    WorkflowEnabledResponse:
+      type: object
+      required: [id, enabled]
+      properties:
+        id: {type: string}
+        enabled: {type: boolean}
+security:
+  - bearerAuth: []
+paths:
+  /api/auth/register:
+    post:
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/RegisterRequest"}
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RegisterResponse"}
+        "400":
+          description: Invalid input or username already taken
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/auth/login:
+    post:
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LoginRequest"}
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TokenResponse"}
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/workflows:
+    get:
+      operationId: listWorkflows
+      responses:
+        "200":
+          description: Workflows of the authenticated user
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Workflow"}
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    post:
+      operationId: createWorkflow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CreateWorkflowRequest"}
+      responses:
+        "201":
+          description: Workflow created
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Workflow"}
+        "400":
+          description: Invalid workflow
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /api/workflows/{id}/enabled:
+    patch:
+      operationId: setWorkflowEnabled
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/WorkflowEnabledRequest"}
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/WorkflowEnabledResponse"}
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "404":
+          description: Workflow not found or owned by another user
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
