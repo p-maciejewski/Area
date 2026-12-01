@@ -1,0 +1,28 @@
+{
+  "name": "area",
+  "private": true,
+  "workspaces": [
+    "app/web",
+    "app/mobile",
+    "app/shared"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,green \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "app/server/.venv/bin/python app/server/manage.py runserver",
+    "dev:web": "npm run dev --workspace app/web",
+    "dev:mobile": "npm run start --workspace app/mobile",
+    "dev:mobile:clear": "npm run start --workspace app/mobile -- --clear",
+    "dev:android": "npm run android --workspace app/mobile",
+    "build:web": "npm run build --workspace app/web",
+    "preview:web": "npm run preview --workspace app/web",
+    "lint": "npm run lint --workspaces --if-present",
+    "server:setup": "python3 -m venv app/server/.venv && app/server/.venv/bin/pip install -r app/server/requirements.txt",
+    "server:migrate": "app/server/.venv/bin/python app/server/manage.py migrate",
+    "server:makemigrations": "app/server/.venv/bin/python app/server/manage.py makemigrations",
+    "server:shell": "app/server/.venv/bin/python app/server/manage.py shell",
+    "setup": "npm run server:setup && npm run server:migrate"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0"
+  }
+}

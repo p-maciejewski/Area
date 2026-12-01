@@ -1,5 +1,0 @@
-{
-  "name": "area",
-  "private": true,
-  "workspaces": ["web", "mobile", "shared"]
-}
