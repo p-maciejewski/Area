@@ -77,7 +77,8 @@ docs/notes/.obsidian/cache
 docs/notes/.trash/
 
 # ===== Editors and OS =====
-.vscode/*
+.claude/
+.vscode/
 !.vscode/extensions.json
 .idea/
 *.swp
