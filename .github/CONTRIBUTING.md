@@ -13,7 +13,6 @@ setup, branches, commits, pull requests and continuous integration.
 - [Git hooks](#git-hooks)
 - [Continuous integration](#continuous-integration)
 - [Secrets](#secrets)
-- [Testing the API with Bruno](#testing-the-api-with-bruno)
 - [Pull requests](#pull-requests)
 
 ## Setup
@@ -99,6 +98,9 @@ pip freeze > requirements.txt
 ```
 
 **4. Configure your environment**
+
+The `.env` file lives at the **root of the repository**, shared by every part
+of the project. From the root:
 
 ```bash
 cp .env.example .env
@@ -290,10 +292,10 @@ merged when every check is green.
 
 | Workflow | File | Runs on | Check |
 |---|---|---|---|
-| Secret leak detection | `.github/workflows/leaks.yml` | push, pull request | no secret in the commits (whole history on push, PR commits on pull request) |
+| Secret leak detection | `.github/workflows/gitleaks.yml` | push, pull request | no secret in the commits (whole history on push, PR commits on pull request) |
 | Conventional checks: `pr-title` | `.github/workflows/conventional.yml` | pull request | the PR title follows the [commit format](#commits) |
 | Conventional checks: `commits` | `.github/workflows/conventional.yml` | pull request | every commit of the PR follows the [commit format](#commits) |
-| Main source branch | `.github/workflows/main.yml` | pull request to `main` | the source branch is `dev` |
+| Main source branch | `.github/workflows/main-source.yml` | pull request to `main` | the source branch is `dev` |
 
 If a check fails, open the **Details** link of the check on the pull request
 to read the logs.
@@ -362,25 +364,6 @@ may already have been copied.
 2. Replace it with an environment variable.
 3. Tell the team, and record the revocation (date, service, proof) in the documentation.
 
-## Testing the API with Bruno
-
-We test the API by hand with [Bruno](https://www.usebruno.com), an open-source API client.
-Every endpoint already tested is in the collection `api/Area/`, committed in the repository.
-
-### Setup
-
-1. Install Bruno from [usebruno.com/downloads](https://www.usebruno.com/downloads) (on Ubuntu: the `.deb` package, the AppImage or the Snap).
-2. In Bruno, choose **Open Collection** and select the `api/Area/` folder.
-3. Select the `local` environment in the top right corner.
-4. If the collection needs secret values, copy `api/Area/.env.example` to `api/Area/.env` and fill it in.
-
-### Rules
-
-- When you add or change an endpoint, add or update its request in `api/Area/` **in the same pull request**.
-- Put requests in the folder of their part of the API (auth, services, workflows...).
-- Never write a password, a token or an OAuth secret in a `.bru` file: use `{{process.env.VARIABLE}}` and put the value in `api/Area/.env`, which is ignored by Git.
-- Use the `{{baseUrl}}` variable instead of a hard-coded address.
-
 ## Pull requests
 
 - One pull request = one topic. Keep it small (ideally under 400 changed lines).
@@ -389,7 +372,6 @@ Every endpoint already tested is in the collection `api/Area/`, committed in the
 - The **title follows the same format as commits**: `feat(server): add github oauth login`.
   It is checked by the CI, and it becomes the commit message after a squash merge.
 - Fill in the template, and link the issue with `Closes #12`.
-- If the pull request adds or changes an endpoint, it includes the matching Bruno request in `api/Area/`.
 - Open it as a **Draft** while it is not finished.
 
 Before merging:
@@ -400,6 +382,6 @@ Before merging:
 
 Merging:
 
-- `feat/...`, `fix/...` into `dev`: **Merge**;
+- `feat/...`, `fix/...` into `dev`: **Squash and merge**;
 - `dev` into `main`: **Create a merge commit**;
 - delete the branch after merging.
