@@ -1,0 +1,9 @@
+{
+  "scripts": {
+    "start1": "cp 1/.env.example 1/.env",
+    "start2": "cp 2/.env.example 2/.env",
+    "run1": "docker compose -f 1/docker-compose.yml up --build",
+    "run2": "docker compose -f 2/docker-compose.yml up --build",
+    "admin1": "docker compose -f 1/docker-compose.yml exec server python manage.py createsuperuser"
+  }
+}

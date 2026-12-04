@@ -1,0 +1,72 @@
+# POC 1: Django + PostgreSQL + Celery/Redis.
+# One command starts everything: docker compose up --build
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      retries: 20
+
+  redis:
+    image: redis:7
+
+  server:
+    build: ./server
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  worker:
+    build: ./server
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    command: ["celery", "-A", "config", "worker", "--loglevel=info"]
+    depends_on:
+      - server
+
+  # Builds the Android APK once, copies it to the "apk" volume, then stops
+  mobile:
+    build: ./mobile
+    volumes:
+      - apk:/apk
+
+  # Web client on http://localhost:4000, APK on http://localhost:4000/client.apk
+  web:
+    build:
+      context: ./web
+      args:
+        VITE_API_URL: http://localhost:8000
+    ports:
+      - "4000:80"
+    volumes:
+      - apk:/apk:ro
+    depends_on:
+      server:
+        condition: service_started
+      mobile:
+        condition: service_completed_successfully
+
+volumes:
+  apk:
+  db-data:

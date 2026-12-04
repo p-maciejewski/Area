@@ -10,6 +10,7 @@ setup, branches, commits and pull requests.
 - [Commits](#commits)
 - [Git hooks](#git-hooks)
 - [Secrets](#secrets)
+- [Testing the API with Bruno](#testing-the-api-with-bruno)
 - [Pull requests](#pull-requests)
 
 ## Setup
@@ -228,6 +229,25 @@ Removing the commit is **not enough**: the secret may already have been copied.
 2. Replace it with an environment variable.
 3. Tell the team, and record the revocation (date, service, proof) in the documentation.
 
+## Testing the API with Bruno
+
+We test the API by hand with [Bruno](https://www.usebruno.com), an open-source API client.
+Every endpoint already tested is in the collection `api/Area/`, committed in the repository.
+
+### Setup
+
+1. Install Bruno from [usebruno.com/downloads](https://www.usebruno.com/downloads) (on Ubuntu: the `.deb` package, the AppImage or the Snap).
+2. In Bruno, choose **Open Collection** and select the `api/Area/` folder.
+3. Select the `local` environment in the top right corner.
+4. If the collection needs secret values, copy `api/Area/.env.example` to `api/Area/.env` and fill it in.
+
+### Rules
+
+- When you add or change an endpoint, add or update its request in `api/Area/` **in the same pull request**.
+- Put requests in the folder of their part of the API (auth, services, workflows...).
+- Never write a password, a token or an OAuth secret in a `.bru` file: use `{{process.env.VARIABLE}}` and put the value in `api/Area/.env`, which is ignored by Git.
+- Use the `{{baseUrl}}` variable instead of a hard-coded address.
+
 ## Pull requests
 
 - One pull request = one topic. Keep it small (ideally under 400 changed lines).
@@ -235,6 +255,7 @@ Removing the commit is **not enough**: the secret may already have been copied.
 - The **title follows the same format as commits**: `feat(menu): add main menu`.
   It is checked automatically, and it becomes the commit message after a squash merge.
 - Fill in the template, and link the issue with `Closes #12`.
+- If the pull request adds or changes an endpoint, it includes the matching Bruno request in `api/Area/`.
 - Open it as a **Draft** while it is not finished.
 
 Before merging:
