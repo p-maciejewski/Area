@@ -1,0 +1,45 @@
+name: Secret leak detection
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    name: Gitleaks scan
+    runs-on: ubuntu-latest
+
+    env:
+      GITLEAKS_VERSION: "8.28.0"
+
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks
+        run: |
+          curl -sSfL \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+          gitleaks version
+
+      - name: Scan pull request commits
+        if: github.event_name == 'pull_request'
+        run: |
+          # Only scan the commits introduced by the pull request
+          gitleaks git . \
+            --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" \
+            --redact \
+            --verbose
+
+      - name: Scan repository history
+        if: github.event_name == 'push'
+        run: |
+          # Scan the whole git history on push
+          gitleaks git . --redact --verbose
