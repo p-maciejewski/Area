@@ -289,9 +289,10 @@ merged when every check is green.
 
 | Workflow | File | Runs on | Check |
 |---|---|---|---|
-| Secret leak detection | `.github/workflows/gitleaks.yml` | push, pull request | no secret in the commits (whole history on push, PR commits on pull request) |
+| Secret leak detection | `.github/workflows/leaks.yml` | push, pull request | no secret in the commits (whole history on push, PR commits on pull request) |
 | Conventional checks: `pr-title` | `.github/workflows/conventional.yml` | pull request | the PR title follows the [commit format](#commits) |
 | Conventional checks: `commits` | `.github/workflows/conventional.yml` | pull request | every commit of the PR follows the [commit format](#commits) |
+| Main source branch | `.github/workflows/main.yml` | pull request to `main` | the source branch is `dev` |
 
 If a check fails, open the **Details** link of the check on the pull request
 to read the logs.
@@ -308,6 +309,22 @@ to read the logs.
   ```
 
   Only do this on your own task branch, never on `dev` or `main`.
+
+- **Main source branch** fails: your pull request targets `main` from another
+  branch than `dev`. Edit the pull request and change its base branch to `dev`.
+
+### Branch protection
+
+`main` and `dev` are protected by GitHub rulesets:
+
+| Rule | `main` | `dev` |
+|---|---|---|
+| Direct push | blocked | blocked |
+| Force push and deletion | blocked | blocked |
+| Pull request required | yes | yes |
+| Review required | yes | yes (at least one) |
+| CI must be green | yes, including `check-source` | yes |
+| Allowed source branch | `dev` only | any task branch |
 
 ## Secrets
 
@@ -347,7 +364,8 @@ may already have been copied.
 ## Pull requests
 
 - One pull request = one topic. Keep it small (ideally under 400 changed lines).
-- Target `dev`. Only `dev` is merged into `main`.
+- Target `dev`. Only `dev` is merged into `main`: a pull request to `main` from
+  any other branch is blocked by the CI.
 - The **title follows the same format as commits**: `feat(server): add github oauth login`.
   It is checked by the CI, and it becomes the commit message after a squash merge.
 - Fill in the template, and link the issue with `Closes #12`.
