@@ -10,7 +10,33 @@ jobs:
     permissions:
       pull-requests: read
     steps:
-      # Validate that the PR title follows Conventional Commits
       - uses: amannn/action-semantic-pull-request@v5
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  commits:
+    runs-on: ubuntu-latest
+    # Editing the PR title or body does not change commits, so skip that event
+    if: github.event.action != 'edited'
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history is required to compute the commit range
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install commitlint
+        run: npm install --no-save @commitlint/cli @commitlint/config-conventional
+
+      - name: Lint pull request commits
+        run: |
+          npx commitlint \
+            --extends @commitlint/config-conventional \
+            --from "${{ github.event.pull_request.base.sha }}" \
+            --to "${{ github.event.pull_request.head.sha }}" \
+            --verbose
