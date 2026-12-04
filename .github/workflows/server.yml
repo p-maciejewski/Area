@@ -1,0 +1,105 @@
+name: Server
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "app/server/**"
+      - ".github/workflows/server.yml"
+  pull_request:
+    paths:
+      - "app/server/**"
+      - ".github/workflows/server.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  startup:
+    name: Check server startup
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: app/server
+
+    services:
+      # Throwaway PostgreSQL instance, only reachable from this job
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: area_db
+          POSTGRES_USER: area_user
+          POSTGRES_PASSWORD: ci_password
+        ports:
+          - 5432:5432
+        # Wait until PostgreSQL accepts connections before running the steps
+        options: >-
+          --health-cmd "pg_isready -U area_user -d area_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      POSTGRES_DB: area_db
+      POSTGRES_USER: area_user
+      POSTGRES_PASSWORD: ci_password
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      DJANGO_DEBUG: "False"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: app/server/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Generate a throwaway secret key
+        run: |
+          # Random key for this run only, never stored in the repository
+          echo "DJANGO_SECRET_KEY=$(python -c 'import secrets; print(secrets.token_urlsafe(50))')" >> "$GITHUB_ENV"
+
+      - name: Check Django configuration
+        run: python manage.py check
+
+      - name: Check for missing migrations
+        # Fails if a model was changed without committing its migration
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Apply migrations
+        run: python manage.py migrate --noinput
+
+      - name: Start the server
+        run: |
+          python manage.py runserver 127.0.0.1:8000 > server.log 2>&1 &
+
+          # Wait up to 30 seconds for the server to answer
+          for i in $(seq 1 30); do
+            if curl -s -o /dev/null http://127.0.0.1:8000/; then
+              echo "Server is up after ${i}s"
+              exit 0
+            fi
+            sleep 1
+          done
+
+          echo "::error::Server did not start within 30 seconds"
+          exit 1
+
+      - name: Check that the server answers
+        run: |
+          # The admin login page exists in every Django project and must return 200
+          curl --fail --silent --show-error -o /dev/null -w "HTTP %{http_code}\n" \
+            http://127.0.0.1:8000/admin/login/
+
+      - name: Show server logs
+        if: always()
+        run: cat server.log || true
