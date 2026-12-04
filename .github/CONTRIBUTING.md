@@ -1,18 +1,23 @@
 # Contributing
 
 Thanks for contributing! This guide explains how we work together:
-setup, branches, commits and pull requests.
+setup, branches, commits, pull requests and continuous integration.
 
 ## Table of contents
 
 - [Setup](#setup)
+  - [Tools](#tools)
+  - [Server (Django)](#server-django)
 - [Branches](#branches)
 - [Commits](#commits)
 - [Git hooks](#git-hooks)
+- [Continuous integration](#continuous-integration)
 - [Secrets](#secrets)
 - [Pull requests](#pull-requests)
 
 ## Setup
+
+### Tools
 
 Install [lefthook](https://lefthook.dev) and [gitleaks](https://github.com/gitleaks/gitleaks).
 Both are required: without gitleaks, every commit is rejected.
@@ -44,6 +49,78 @@ lefthook install
 
 The hooks check your commits and pushes automatically (see [Git hooks](#git-hooks)).
 
+### Server (Django)
+
+The server lives in `app/server` and uses PostgreSQL.
+
+**1. Install PostgreSQL**
+
+```bash
+sudo apt install postgresql
+sudo systemctl enable --now postgresql
+```
+
+**2. Create the database and its user**
+
+```bash
+sudo -u postgres psql
+```
+
+```sql
+CREATE DATABASE area_db;
+CREATE USER area_user WITH PASSWORD 'choose-a-password';
+GRANT ALL PRIVILEGES ON DATABASE area_db TO area_user;
+\c area_db
+GRANT ALL ON SCHEMA public TO area_user;
+\q
+```
+
+**3. Create a virtual environment and install the dependencies**
+
+Recent Debian and Ubuntu versions refuse `pip install` outside a virtual
+environment (`externally-managed-environment` error), so always use one:
+
+```bash
+cd app/server
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+If `python3 -m venv` fails, run `sudo apt install python3-venv python3-full` first.
+Activate the environment (`source .venv/bin/activate`) in every new terminal.
+
+When you add a dependency, update `requirements.txt` in the same commit:
+
+```bash
+pip install some-package
+pip freeze > requirements.txt
+```
+
+**4. Configure your environment**
+
+```bash
+cp .env.example .env
+```
+
+Then fill in `.env` with your own values, in particular `POSTGRES_PASSWORD`.
+The `.env` file is ignored by Git (see [Secrets](#secrets)).
+
+**5. Apply the migrations and run the server**
+
+```bash
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+```
+
+If `migrate` fails with `fe_sendauth: no password supplied`, `POSTGRES_PASSWORD`
+is missing from your `.env`. To check your credentials outside Django:
+
+```bash
+psql -h localhost -U area_user -d area_db
+```
+
 ## Branches
 
 | Branch | Role |
@@ -58,15 +135,16 @@ The type is the same as for commits.
 ```bash
 git switch dev
 git pull
-git switch -c feat/main-menu
+git switch -c feat/oauth-login
 ```
 
-Examples: `feat/main-menu`, `fix/parser-crash`, `docs/install-guide`, `chore/update-gitignore`.
+Examples: `feat/oauth-login`, `fix/token-refresh`, `docs/install-guide`, `chore/update-gitignore`.
 
 ## Commits
 
 Commits follow the [Conventional Commits](https://www.conventionalcommits.org) specification.
-This format is **checked automatically** by a Git hook: a commit that does not follow it is rejected.
+This format is **checked automatically**, by a Git hook on your machine and by the CI.
+A commit that does not follow it is rejected.
 
 ### Format
 
@@ -90,21 +168,23 @@ optional footer
 
 **The first line is 72 characters maximum.**
 
+Common scopes: `server`, `web`, `mobile`, `db`, `auth`, `docker`.
+
 ### Types
 
 | Type | Use it for | Example |
 |---|---|---|
-| `feat` | a new feature | `feat(menu): add pause menu` |
-| `fix` | a bug fix | `fix(parser): fix crash on empty file` |
-| `docs` | documentation only (README, comments) | `docs: add build instructions` |
-| `style` | formatting only, no code change | `style: fix indentation in player.cpp` |
-| `refactor` | code change without behavior change | `refactor(network): split packet handling` |
-| `perf` | performance improvement | `perf(render): cache textures` |
-| `test` | adding or changing tests | `test(parser): add empty file test` |
-| `build` | dependencies | `build: enable compiler warnings` |
-| `ci` | GitHub Actions | `ci: add clang build` |
-| `chore` | maintenance (.gitignore, hooks, config...) | `chore: ignore vgcore files` |
-| `revert` | reverting a previous commit | `revert: remove pause menu` |
+| `feat` | a new feature | `feat(server): add github oauth login` |
+| `fix` | a bug fix | `fix(auth): refresh expired tokens` |
+| `docs` | documentation only (README, comments) | `docs: add database setup instructions` |
+| `style` | formatting only, no code change | `style(server): apply black formatting` |
+| `refactor` | code change without behavior change | `refactor(server): split area views` |
+| `perf` | performance improvement | `perf(db): add index on user email` |
+| `test` | adding or changing tests | `test(auth): add login failure tests` |
+| `build` | dependencies, Docker images | `build(server): add psycopg dependency` |
+| `ci` | GitHub Actions | `ci: add gitleaks workflow` |
+| `chore` | maintenance (.gitignore, hooks, config...) | `chore: ignore python virtual environments` |
+| `revert` | reverting a previous commit | `revert: remove github oauth login` |
 
 Not sure which type to use? Ask yourself: *does this change what the program does?*
 
@@ -128,11 +208,11 @@ A good test: the description should complete the sentence
 Accepted:
 
 ```
-feat: add main menu
-fix(parser): fix crash on empty file
+feat: add area creation endpoint
+fix(auth): reject expired tokens
 docs(readme): explain how to run the tests
-build: add sanitizers in debug mode
-refactor(network)!: change packet format
+build(server): switch database to postgresql
+refactor(server)!: change about.json format
 ```
 
 Rejected:
@@ -140,11 +220,11 @@ Rejected:
 | Message | Why |
 |---|---|
 | `update` | no type |
-| `Feat: add menu` | type in uppercase |
-| `feat:add menu` | missing space after the colon |
+| `Feat: add login` | type in uppercase |
+| `feat:add login` | missing space after the colon |
 | `fix : crash` | space before the colon |
-| `update: player` | unknown type |
-| `feat(Menu): add menu` | scope in uppercase |
+| `update: settings` | unknown type |
+| `feat(Server): add login` | scope in uppercase |
 | a first line over 72 characters | too long, move the details to the body |
 
 ### Body and footer
@@ -152,10 +232,10 @@ Rejected:
 Use `git commit` without `-m` to open your editor and write a full message:
 
 ```
-fix(parser): fix crash on empty file
+fix(auth): reject expired tokens
 
-The parser read the first line without checking that the file
-had any content. It now returns a clear error instead.
+Expired OAuth tokens were still accepted until the provider
+returned an error. They are now checked before each request.
 
 Closes #12
 ```
@@ -166,20 +246,20 @@ Closes #12
 
 ### Breaking changes
 
-If a change breaks something that worked before (file format, command-line
-options, public API), add `!` after the type or scope, and explain it in the footer:
+If a change breaks something that worked before (API routes, response format,
+environment variables), add `!` after the type or scope, and explain it in the footer:
 
 ```
-refactor(config)!: rename the config file to settings.toml
+refactor(server)!: rename DB_PASSWORD to POSTGRES_PASSWORD
 
-BREAKING CHANGE: config.ini is no longer read. Rename your file.
+BREAKING CHANGE: DB_PASSWORD is no longer read. Update your .env file.
 ```
 
 ### One commit, one change
 
 - Keep commits **small and focused**: one logical change per commit.
 - Do not mix a fix and a new feature in the same commit.
-- Commit **code that compiles**.
+- Commit **code that works**.
 
 ### Automatic exceptions
 
@@ -198,17 +278,52 @@ Messages generated by Git itself are always accepted:
 | push | the project compiles |
 
 `git commit --no-verify` skips the hooks. **Do not use it**, except in a real emergency,
-and tell the team. The secret scan also runs in the CI on the whole history,
-so skipping the hook locally does not let a secret through.
+and tell the team. The CI runs the same checks again (see
+[Continuous integration](#continuous-integration)), so skipping a hook locally
+only delays the failure.
+
+## Continuous integration
+
+GitHub Actions run on every push and pull request. A pull request can only be
+merged when every check is green.
+
+| Workflow | File | Runs on | Check |
+|---|---|---|---|
+| Secret leak detection | `.github/workflows/gitleaks.yml` | push, pull request | no secret in the commits (whole history on push, PR commits on pull request) |
+| Conventional checks: `pr-title` | `.github/workflows/conventional.yml` | pull request | the PR title follows the [commit format](#commits) |
+| Conventional checks: `commits` | `.github/workflows/conventional.yml` | pull request | every commit of the PR follows the [commit format](#commits) |
+
+If a check fails, open the **Details** link of the check on the pull request
+to read the logs.
+
+- **Secret leak detection** fails: follow [If a secret was pushed](#if-a-secret-was-pushed).
+- **`pr-title`** fails: edit the title of the pull request; the check runs again automatically.
+- **`commits`** fails: rename the faulty commits, then force push your branch:
+
+  ```bash
+  # Rewrite the commits of your branch since dev
+  git rebase -i dev
+  # In the editor, replace "pick" by "reword" on each commit to rename
+  git push --force-with-lease
+  ```
+
+  Only do this on your own task branch, never on `dev` or `main`.
 
 ## Secrets
 
 Never commit a secret: passwords, API keys, OAuth client secrets, tokens,
-private keys, Android keystores.
+Django `SECRET_KEY`, private keys, Android keystores.
 
 - Real values go in your local `.env` file, which is ignored by Git.
 - `.env.example` lists every variable with a description and a harmless placeholder.
   When you add a variable, add it there too.
+- In the code, read values from the environment, never write them directly:
+
+  ```python
+  # Good: the value comes from .env
+  "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
+  ```
+
 - If gitleaks blocks your commit, remove the secret from the file, use an
   environment variable instead, and stage the file again.
 - If gitleaks reports a false positive, ask the team before adding an exception
@@ -222,7 +337,8 @@ gitleaks git --redact --verbose .
 
 ### If a secret was pushed
 
-Removing the commit is **not enough**: the secret may already have been copied.
+Removing the commit is **not enough**: the secret stays in the Git history and
+may already have been copied.
 
 1. **Revoke it immediately** with the service that issued it (regenerate the key, change the password).
 2. Replace it with an environment variable.
@@ -232,8 +348,8 @@ Removing the commit is **not enough**: the secret may already have been copied.
 
 - One pull request = one topic. Keep it small (ideally under 400 changed lines).
 - Target `dev`. Only `dev` is merged into `main`.
-- The **title follows the same format as commits**: `feat(menu): add main menu`.
-  It is checked automatically, and it becomes the commit message after a squash merge.
+- The **title follows the same format as commits**: `feat(server): add github oauth login`.
+  It is checked by the CI, and it becomes the commit message after a squash merge.
 - Fill in the template, and link the issue with `Closes #12`.
 - Open it as a **Draft** while it is not finished.
 
@@ -241,10 +357,10 @@ Before merging:
 
 - at least **one review** from another team member;
 - all review comments are resolved;
-- the CI is green.
+- the CI is green (see [Continuous integration](#continuous-integration)).
 
 Merging:
 
-- `feat/...`, `fix/...` into `dev`: **Squash and merge**;
+- `feat/...`, `fix/...` into `dev`: **Merge**;
 - `dev` into `main`: **Create a merge commit**;
 - delete the branch after merging.
