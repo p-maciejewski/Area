@@ -8,7 +8,11 @@ setup, branches, commits, pull requests and continuous integration.
 - [Setup](#setup)
   - [Tools](#tools)
   - [Server (Django)](#server-django)
+  - [JavaScript workspaces](#javascript-workspaces)
   - [Web client (React)](#web-client-react)
+  - [Mobile client (React Native)](#mobile-client-react-native)
+  - [Shared code](#shared-code)
+  - [Everyday commands](#everyday-commands)
 - [Branches](#branches)
 - [Commits](#commits)
 - [Git hooks](#git-hooks)
@@ -42,6 +46,10 @@ gitleaks version
 On macOS: `brew install gitleaks`. On other systems, download the binary from the
 [releases page](https://github.com/gitleaks/gitleaks/releases).
 
+Install [Node.js](https://nodejs.org) 24 or later, and Python 3.12 or later.
+Every command of the project is run through `npm run` from the root of the
+repository (see [Everyday commands](#everyday-commands)).
+
 Then enable the Git hooks once, at the root of the repository:
 
 ```bash
@@ -68,34 +76,40 @@ sudo -u postgres psql
 ```
 
 ```sql
-CREATE DATABASE area_db;
-CREATE USER area_user WITH PASSWORD 'choose-a-password';
-GRANT ALL PRIVILEGES ON DATABASE area_db TO area_user;
-\c area_db
-GRANT ALL ON SCHEMA public TO area_user;
+CREATE ROLE area_user WITH LOGIN PASSWORD 'choose-a-password';
+CREATE DATABASE area_db OWNER area_user;
 \q
 ```
+
+`area_user` owns the database, so it has every right on it. The password is
+yours: it only has to match `POSTGRES_PASSWORD` in your `.env`.
 
 **3. Create a virtual environment and install the dependencies**
 
 Recent Debian and Ubuntu versions refuse `pip install` outside a virtual
-environment (`externally-managed-environment` error), so always use one:
+environment (`externally-managed-environment` error), so the server uses one,
+in `app/server/.venv`. From the root:
 
 ```bash
-cd app/server
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+npm run server:install
 ```
 
-If `python3 -m venv` fails, run `sudo apt install python3-venv python3-full` first.
-Activate the environment (`source .venv/bin/activate`) in every new terminal.
+If it fails on `python3 -m venv`, run `sudo apt install python3-venv python3-full` first.
+
+The `npm run server:*` scripts use the Python of the virtual environment
+directly, so you do not need to activate it. To use `pip` or `python` by hand,
+activate it first:
+
+```bash
+source app/server/.venv/bin/activate
+```
 
 When you add a dependency, update `requirements.txt` in the same commit:
 
 ```bash
+source app/server/.venv/bin/activate
 pip install some-package
-pip freeze > requirements.txt
+pip freeze > app/server/requirements.txt
 ```
 
 **4. Configure your environment**
@@ -112,11 +126,16 @@ The `.env` file is ignored by Git (see [Secrets](#secrets)).
 
 **5. Apply the migrations and run the server**
 
+From the root:
+
 ```bash
-python manage.py migrate
-python manage.py createsuperuser
-python manage.py runserver
+npm run server:migrate
+npm run server:superuser
+npm run server
 ```
+
+The server is available at http://localhost:8080, and its administration
+interface at http://localhost:8080/admin.
 
 If `migrate` fails with `fe_sendauth: no password supplied`, `POSTGRES_PASSWORD`
 is missing from your `.env`. To check your credentials outside Django:
@@ -125,54 +144,85 @@ is missing from your `.env`. To check your credentials outside Django:
 psql -h localhost -U area_user -d area_db
 ```
 
+### JavaScript workspaces
+
+The web client, the mobile client and the shared code are
+[npm workspaces](https://docs.npmjs.com/cli/using-npm/workspaces), declared in
+the `package.json` at the root of the repository:
+
+| Workspace | Folder | Content |
+|---|---|---|
+| `web` | `app/web` | web client (React, Vite, Tailwind CSS) |
+| `mobile` | `app/mobile` | Android client (React Native, Expo, NativeWind) |
+| `@area/shared` | `app/shared` | TypeScript code used by both clients |
+
+**1. Install the dependencies**
+
+Always run `npm install` **from the root of the repository**, never inside
+`app/web` or `app/mobile`:
+
+```bash
+npm install
+```
+
+It installs every workspace at once, in a single `node_modules` and a single
+`package-lock.json` at the root. Run it again every time a `package.json`
+changes (after a `git pull`, for example).
+
+**2. Run the clients**
+
+See [Everyday commands](#everyday-commands).
+
+**Adding a dependency**
+
+Add it from the root, to the workspace that needs it, with `-w`:
+
+```bash
+npm install some-package -w app/web       # used by the app at runtime
+npm install -D some-package -w app/web    # only used to build or develop
+```
+
+For the mobile client, use `npx expo install` from `app/mobile`: it picks the
+version compatible with the installed Expo SDK, and still updates the root
+`package-lock.json`.
+
+```bash
+cd app/mobile
+npx expo install some-package
+```
+
+Commit `package.json` **and** the root `package-lock.json` together, so
+everyone gets the same versions. The workspaces must not have their own
+`package-lock.json`: they are ignored by Git.
+
 ### Web client (React)
 
 The web client lives in `app/web`. It uses [React](https://react.dev),
 [Vite](https://vite.dev) and [Tailwind CSS](https://tailwindcss.com) v4.
 
-**1. Install Node.js**
-
-Use a recent LTS version of Node.js (24 or later). Check your version:
-
-```bash
-node --version
-```
-
-**2. Install the dependencies**
+The port is set in `vite.config.ts`, for both `server` (development) and
+`preview` (production), with `strictPort` enabled: if port 4000 is already
+used, Vite stops with an error instead of silently switching to another port.
+Free the port, or change it for one run only:
 
 ```bash
-cd app/web
-npm install
+npm run web -- --port 4001
 ```
 
-Run `npm install` again every time `package.json` changes (after a `git pull`, for example).
+**Development or production in the code**
 
-**3. Run the development server**
+Vite provides `import.meta.env.DEV` and `import.meta.env.PROD`:
 
-```bash
-npm run dev
+```ts
+// Local server in development, deployed server in production
+const API_URL = import.meta.env.DEV
+  ? "http://localhost:8080"
+  : import.meta.env.VITE_API_URL;
 ```
 
-The web client is available at http://localhost:4000. The page reloads
-automatically when you save a file.
-
-The port is set in `vite.config.ts`, with `strictPort` enabled: if port 4000
-is already used, Vite stops with an error instead of silently switching to
-another port. Free the port, or change it for one run only:
-
-```bash
-npm run dev -- --port 4001
-```
-
-**4. Build for production**
-
-```bash
-npm run build
-npm run preview
-```
-
-`npm run build` writes the production files to `dist/`, and `npm run preview`
-serves them locally to check the result.
+Only variables starting with `VITE_` are available in the web client. They end
+up in the code sent to the browser, so **never put a secret in a `VITE_`
+variable**.
 
 **Tailwind CSS**
 
@@ -180,25 +230,134 @@ Tailwind v4 is loaded by the `@tailwindcss/vite` plugin and imported in
 `src/index.css` with `@import "tailwindcss";`. There is no `tailwind.config.js`
 nor `postcss.config.js`: customize colors, fonts and spacing directly in the CSS
 with `@theme`. Many online tutorials still describe Tailwind v3
-(`npx tailwindcss init -p`): do not follow them.
-
-**Adding a dependency**
-
-```bash
-npm install some-package       # used by the app at runtime
-npm install -D some-package    # only used to build or develop
-```
-
-Commit `package.json` **and** `package-lock.json` together, so everyone gets
-the same versions.
+(`npx tailwindcss init -p`): do not follow them for the web client.
 
 **Common errors**
 
 | Error | Fix |
 |---|---|
-| `Cannot find package '@vitejs/plugin-react'` | run `npm install`; if the project uses SWC, import `@vitejs/plugin-react-swc` in `vite.config.ts` |
+| `Cannot find package '@vitejs/plugin-react'` | run `npm install` from the root; if the project uses SWC, import `@vitejs/plugin-react-swc` in `vite.config.ts` |
 | `Port 4000 is already in use` | stop the other process using the port, or use `--port` |
 | Tailwind classes have no effect | check that `tailwindcss()` is in the `plugins` of `vite.config.ts` and that `src/index.css` is imported in `src/main.tsx` |
+
+### Mobile client (React Native)
+
+The mobile client lives in `app/mobile`. It uses [Expo](https://expo.dev) and
+[NativeWind](https://www.nativewind.dev) v4 to write Tailwind classes in
+React Native.
+
+**Run it on your phone**
+
+1. Install the **Expo Go** app on your Android phone.
+2. Run `npm run mobile` from the root of the repository.
+3. Scan the QR code with Expo Go. Your phone and your computer must be on the
+   same network.
+
+To use an Android emulator instead, press `a` in the terminal once Expo is running.
+
+**Development or production in the code**
+
+React Native provides the global `__DEV__`, which is `true` in development
+and `false` in production.
+
+The address of the application server must stay configurable by the user in
+the app: do not hard-code it.
+
+**NativeWind and Tailwind versions**
+
+NativeWind v4, the current stable version, uses **Tailwind CSS v3**, while the
+web client uses Tailwind CSS v4. The class names are the same, but the
+configuration differs:
+
+| | Web client | Mobile client |
+|---|---|---|
+| Tailwind version | v4 | v3 |
+| Configuration | `@theme` in `src/index.css` | `tailwind.config.js` |
+| CSS entry point | `src/index.css` | `global.css` |
+
+The NativeWind setup is spread over `tailwind.config.js`, `global.css`,
+`babel.config.js`, `metro.config.js` and `nativewind-env.d.ts`. Do not change
+these files without a good reason.
+
+When you create a new folder containing components, add it to `content` in
+`tailwind.config.js`, otherwise its Tailwind classes are ignored.
+
+**Common errors**
+
+| Error | Fix |
+|---|---|
+| Tailwind classes have no effect | restart with `npx expo start --clear` (from `app/mobile`) to clear the cache; check that the file is covered by `content` in `tailwind.config.js` and that `global.css` is imported in `app/_layout.tsx` |
+| `className` is rejected by TypeScript | check that `nativewind-env.d.ts` exists in `app/mobile` |
+| Expo Go cannot connect | your phone and computer must be on the same network; otherwise run `npx expo start --tunnel` |
+
+### Shared code
+
+`app/shared` is the `@area/shared` package, imported by both clients:
+
+```ts
+import { createApiClient, type Service } from "@area/shared";
+```
+
+Put in it the code that does not depend on the interface:
+
+- the types of the API (`Service`, `Action`, `Reaction`...);
+- the API client (requests to the application server);
+- the translations of both clients;
+- constants and validation functions.
+
+Do **not** put React components in it: the web client uses HTML elements
+(`<div>`) and the mobile client uses React Native ones (`<View>`).
+
+The package is used directly from its TypeScript source (`src/index.ts`):
+there is no build step, and changes are picked up immediately by
+`npm run web` and `npm run mobile`.
+
+### Everyday commands
+
+Every command runs from the root of the repository, with `npm run <name>`.
+They are defined in the `scripts` of the root `package.json`.
+
+**Run the project**
+
+| Command | Mode | What it does |
+|---|---|---|
+| `npm run dev` | development | runs the server and the web client together, in one terminal (`Ctrl+C` stops both) |
+| `npm run server` | development | Django server on http://localhost:8080 |
+| `npm run web` | development | Vite dev server on http://localhost:4000, reloads on save |
+| `npm run web:prod` | production | builds the web client into `app/web/dist`, then serves it on http://localhost:4000 |
+| `npm run mobile` | development | Expo dev server, reloads on save |
+| `npm run mobile:prod` | production | same code, minified and without development checks |
+
+`npm run dev` does not start the mobile client: Expo shows a QR code and waits
+for key presses, which does not work well mixed with other logs. Run
+`npm run mobile` in a second terminal.
+
+The real production setup is `docker compose up`. The `:prod` scripts are
+only used to check locally that the production build works.
+
+**Manage the server**
+
+| Command | What it does |
+|---|---|
+| `npm run server:install` | creates the virtual environment and installs `requirements.txt` |
+| `npm run server:migrate` | applies the migrations to the database |
+| `npm run server:migrations` | creates the migration files after a model change |
+| `npm run server:superuser` | creates an administrator account |
+| `npm run server:shell` | opens a Python shell with Django loaded |
+| `npm run server:test` | runs the server tests |
+| `npm run manage -- <command>` | runs any other Django command, for example `npm run manage -- showmigrations` |
+
+Everything after `--` is passed to `manage.py`.
+
+**After a `git pull`**
+
+Someone may have added a dependency or a migration. Run:
+
+```bash
+npm install
+npm run server:install
+npm run server:migrate
+```
 
 ## Branches
 
@@ -404,12 +563,12 @@ to read the logs.
   branch than `dev`. Edit the pull request and change its base branch to `dev`.
 - **Server** fails: open the logs and look at the first failing step.
   - *Check for missing migrations*: you changed a model without its migration.
-    Run `python manage.py makemigrations`, then commit the new file in `migrations/`.
+    Run `npm run server:migrations`, then commit the new file in `migrations/`.
   - *Install dependencies*: a package is missing from `requirements.txt`.
-    Run `pip freeze > requirements.txt` in your virtual environment and commit it.
+    Run `pip freeze > app/server/requirements.txt` with the virtual environment activated, and commit it.
   - *Start the server* or *Check that the server answers*: the server crashed.
     The error is in the last step, *Show server logs*.
-    Reproduce it locally with `python manage.py runserver`.
+    Reproduce it locally with `npm run server`.
 
 ### Branch protection
 
@@ -479,7 +638,6 @@ Merging:
 
 - `feat/...`, `fix/...` into `dev`: **Create a merge commit**;
 - `dev` into `main`: **Create a merge commit**;
-- never use *Squash and merge* or *Rebase and merge*.
 
 Since pull requests are not squashed, **every commit of your branch ends up in
 the history of `dev`**. Before asking for a review, clean up your branch:
