@@ -1,10 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
 import './App.css'
+import { createApiClient, type Service } from "@area/shared";
+
+const api = createApiClient("http://localhost:8000");
 
 function App() {
+
+    useEffect(() => {
+    // Call the server once when the page loads, and log the result
+    api
+      .getServices()
+      .then((services) => console.log("Services:", services))
+      .catch((error) => console.error("API error:", error));
+  }, []);
+
   const [count, setCount] = useState(0)
 
   return (
