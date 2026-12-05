@@ -10,7 +10,7 @@
   ],
   "scripts": {
     "dev": "concurrently -n server,web -c blue,green \"npm:server\" \"npm:web\"",
-    "server": "npm run manage -- runserver 8080",
+    "server": "npm run manage -- runserver",
     "server:install": "python3 -m venv app/server/.venv && app/server/.venv/bin/pip install -r app/server/requirements.txt",
     "server:migrate": "npm run manage -- migrate",
     "server:migrations": "npm run manage -- makemigrations",
@@ -31,5 +31,8 @@
     "url": "https://github.com/pierre54200/Area/issues"
   },
   "homepage": "https://github.com/pierre54200/Area#readme",
-  "license": "ISC"
+  "license": "ISC",
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
 }
