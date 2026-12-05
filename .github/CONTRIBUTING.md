@@ -8,6 +8,7 @@ setup, branches, commits, pull requests and continuous integration.
 - [Setup](#setup)
   - [Tools](#tools)
   - [Server (Django)](#server-django)
+  - [Web client (React)](#web-client-react)
 - [Branches](#branches)
 - [Commits](#commits)
 - [Git hooks](#git-hooks)
@@ -123,6 +124,81 @@ is missing from your `.env`. To check your credentials outside Django:
 ```bash
 psql -h localhost -U area_user -d area_db
 ```
+
+### Web client (React)
+
+The web client lives in `app/web`. It uses [React](https://react.dev),
+[Vite](https://vite.dev) and [Tailwind CSS](https://tailwindcss.com) v4.
+
+**1. Install Node.js**
+
+Use a recent LTS version of Node.js (24 or later). Check your version:
+
+```bash
+node --version
+```
+
+**2. Install the dependencies**
+
+```bash
+cd app/web
+npm install
+```
+
+Run `npm install` again every time `package.json` changes (after a `git pull`, for example).
+
+**3. Run the development server**
+
+```bash
+npm run dev
+```
+
+The web client is available at http://localhost:4000. The page reloads
+automatically when you save a file.
+
+The port is set in `vite.config.ts`, with `strictPort` enabled: if port 4000
+is already used, Vite stops with an error instead of silently switching to
+another port. Free the port, or change it for one run only:
+
+```bash
+npm run dev -- --port 4001
+```
+
+**4. Build for production**
+
+```bash
+npm run build
+npm run preview
+```
+
+`npm run build` writes the production files to `dist/`, and `npm run preview`
+serves them locally to check the result.
+
+**Tailwind CSS**
+
+Tailwind v4 is loaded by the `@tailwindcss/vite` plugin and imported in
+`src/index.css` with `@import "tailwindcss";`. There is no `tailwind.config.js`
+nor `postcss.config.js`: customize colors, fonts and spacing directly in the CSS
+with `@theme`. Many online tutorials still describe Tailwind v3
+(`npx tailwindcss init -p`): do not follow them.
+
+**Adding a dependency**
+
+```bash
+npm install some-package       # used by the app at runtime
+npm install -D some-package    # only used to build or develop
+```
+
+Commit `package.json` **and** `package-lock.json` together, so everyone gets
+the same versions.
+
+**Common errors**
+
+| Error | Fix |
+|---|---|
+| `Cannot find package '@vitejs/plugin-react'` | run `npm install`; if the project uses SWC, import `@vitejs/plugin-react-swc` in `vite.config.ts` |
+| `Port 4000 is already in use` | stop the other process using the port, or use `--port` |
+| Tailwind classes have no effect | check that `tailwindcss()` is in the `plugins` of `vite.config.ts` and that `src/index.css` is imported in `src/main.tsx` |
 
 ## Branches
 
