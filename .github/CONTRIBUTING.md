@@ -93,7 +93,7 @@ A Git hook and the CI check the format.
 3. Wait for one review and a green CI.
 4. Choose **Create a merge commit**, then delete the task branch.
 
-The CI checks secrets, commit messages and the server startup. It does not check the clients yet: run the lint and `npm run build -w app/web` yourself.
+The CI checks secrets, commit messages and dependencies. It also runs the linter, the tests and the build of the parts changed by the pull request.
 
 ## Secrets
 

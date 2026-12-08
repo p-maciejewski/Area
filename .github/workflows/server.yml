@@ -1,20 +1,44 @@
 name: Server
 
 on:
-  push:
-    branches: ["**"]
-    paths:
-      - "app/server/**"
-      - ".github/workflows/server.yml"
   pull_request:
+  push:
+    branches: [dev, main]
 
 permissions:
   contents: read
 
 jobs:
-  startup:
-    name: Check server startup
+  changes:
+    name: Detect server changes
     runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The pull request merge commit and its parents
+          fetch-depth: 2
+      - id: diff
+        run: |
+          # Always run on a push. On a pull request, compare with the target branch.
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] &&
+             git diff --quiet HEAD^1 HEAD -- \
+               app/server \
+               .github/workflows/server.yml
+          then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  checks:
+    name: Server checks
+    needs: changes
+    # A skipped job counts as a success for the required checks
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     defaults:
       run:
@@ -60,6 +84,9 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Lint
+        run: ruff check .
+
       - name: Generate a throwaway secret key
         run: |
           # Random key for this run only, never stored in the repository
@@ -71,6 +98,12 @@ jobs:
       - name: Check for missing migrations
         # Fails if a model was changed without committing its migration
         run: python manage.py makemigrations --check --dry-run
+
+      - name: Check the OpenAPI description
+        run: python manage.py spectacular --validate --fail-on-warn > /dev/null
+
+      - name: Run the tests
+        run: python manage.py test
 
       - name: Apply migrations
         run: python manage.py migrate --noinput

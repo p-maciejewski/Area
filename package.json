@@ -16,12 +16,19 @@
     "server:migrations": "npm run manage -- makemigrations",
     "server:superuser": "npm run manage -- createsuperuser",
     "server:shell": "npm run manage -- shell",
-    "server:test": "npm run manage -- test",
+    "server:test": "npm run manage -- test app/server",
     "manage": "app/server/.venv/bin/python app/server/manage.py",
     "web": "npm run dev -w app/web",
     "web:prod": "npm run build -w app/web && npm run preview -w app/web",
     "mobile": "npm run start -w app/mobile",
-    "mobile:prod": "npm run start -w app/mobile -- --no-dev --minify"
+    "mobile:prod": "npm run start -w app/mobile -- --no-dev --minify",
+    "server:lint": "app/server/.venv/bin/ruff check app/server",
+    "web:lint": "npm run lint -w app/web",
+    "web:build": "npm run build -w app/web",
+    "mobile:lint": "npm run lint -w app/mobile",
+    "mobile:typecheck": "npm run typecheck -w app/mobile",
+    "lint": "npm run server:lint && npm run web:lint && npm run mobile:lint",
+    "check": "npm run lint && npm run server:test && npm run web:build && npm run mobile:typecheck"
   },
   "repository": {
     "type": "git",
