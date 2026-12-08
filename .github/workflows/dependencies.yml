@@ -1,0 +1,41 @@
+name: Dependencies
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    name: Web and mobile dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Fails on high and critical vulnerabilities
+      - name: Scan npm packages
+        run: npm audit --audit-level=high
+
+  python:
+    name: Server dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install pip-audit
+        run: pip install pip-audit==2.10.1
+      # Fails on any known vulnerability
+      - name: Scan Python packages
+        run: pip-audit -r app/server/requirements.txt
