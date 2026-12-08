@@ -1,0 +1,26 @@
+name: Mobile
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    name: Bundle the mobile client
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Bundles the JavaScript code, without building the APK
+      - name: Bundle for Android
+        working-directory: app/mobile
+        run: npx expo export --platform android
