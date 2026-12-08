@@ -2,15 +2,8 @@ name: Web
 
 on:
   pull_request:
-    paths: &paths
-      - "app/web/**"
-      - "app/shared/**"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/web.yml"
   push:
     branches: [dev, main]
-    paths: *paths
 
 permissions:
   contents: read

@@ -2,15 +2,8 @@ name: Mobile
 
 on:
   pull_request:
-    paths: &paths
-      - "app/mobile/**"
-      - "app/shared/**"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/mobile.yml"
   push:
     branches: [dev, main]
-    paths: *paths
 
 permissions:
   contents: read

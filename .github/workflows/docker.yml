@@ -2,19 +2,8 @@ name: Docker
 
 on:
   pull_request:
-    paths: &paths
-      - "app/server/**"
-      - "app/web/**"
-      - "app/shared/**"
-      - "app/mobile/package.json"
-      - "package.json"
-      - "package-lock.json"
-      - "docker-compose.yml"
-      - ".dockerignore"
-      - ".github/workflows/docker.yml"
   push:
     branches: [dev, main]
-    paths: *paths
 
 permissions:
   contents: read
