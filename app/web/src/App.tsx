@@ -3,10 +3,9 @@ import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
 import './App.css'
-import { createApiClient, type Service } from "@area/shared";
+import { createApiClient} from "@area/shared";
 
-const api = createApiClient("http://localhost:8000");
-
+const api = createApiClient(import.meta.env.VITE_API_URL ?? "http://localhost:8000");
 function App() {
 
     useEffect(() => {
