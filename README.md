@@ -55,6 +55,7 @@ There is no API route yet. The contract tried in the proofs of concept is in [op
 
 - [CONTRIBUTING.md](.github/CONTRIBUTING.md): setup, branches, commits and pull requests
 - [HOWTOCONTRIBUTE.md](.github/HOWTOCONTRIBUTE.md): add a Service, an Action, a REAction or a workflow node
+- [SECURITY.md](.github/SECURITY.md): report a vulnerability
 
 ## Team
 
