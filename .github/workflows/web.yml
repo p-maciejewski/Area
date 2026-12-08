@@ -1,0 +1,35 @@
+name: Web
+
+on:
+  pull_request:
+    paths: &paths
+      - "app/web/**"
+      - "app/shared/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/web.yml"
+  push:
+    branches: [dev, main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the web client
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check the shared types
+        run: npx tsc -p app/shared
+      - name: Lint
+        run: npm run lint -w app/web
+      - name: Build
+        run: npm run build -w app/web

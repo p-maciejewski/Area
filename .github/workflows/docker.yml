@@ -1,0 +1,44 @@
+name: Docker
+
+on:
+  pull_request:
+    paths: &paths
+      - "app/server/**"
+      - "app/web/**"
+      - "app/shared/**"
+      - "app/mobile/package.json"
+      - "package.json"
+      - "package-lock.json"
+      - "docker-compose.yml"
+      - ".dockerignore"
+      - ".github/workflows/docker.yml"
+  push:
+    branches: [dev, main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  stack:
+    name: Build and start the stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Throwaway values, only used by this job
+      DJANGO_SECRET_KEY: ci-only-not-a-real-key
+      POSTGRES_PASSWORD: ci_password
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the images
+        run: docker compose build
+      # Fails if a service does not become healthy
+      - name: Start the stack
+        run: docker compose up --detach --wait --wait-timeout 180
+      - name: Check that the server and the web client answer
+        run: |
+          curl --fail --silent --show-error --output /dev/null http://localhost:8000/admin/login/
+          curl --fail --silent --show-error --output /dev/null http://localhost:4000/
+      - name: Show the logs
+        if: failure()
+        run: docker compose logs
