@@ -1,0 +1,38 @@
+{
+  "name": "area",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Automation platform inspired by IFTTT and Zapier: connect your services (Google, GitHub, Discord, Spotify...) and create AREA (Action → REAction) and workflows that run automatically. The product is made of a REST application server, a web client and an Android mobile client, deployed with Docker Compose. EPITECH project.",
+  "workspaces": [
+    "app/web",
+    "app/mobile",
+    "app/shared"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,green \"npm:server\" \"npm:web\"",
+    "server": "npm run manage -- runserver",
+    "server:install": "python3 -m venv app/server/.venv && app/server/.venv/bin/pip install -r app/server/requirements.txt",
+    "server:migrate": "npm run manage -- migrate",
+    "server:migrations": "npm run manage -- makemigrations",
+    "server:superuser": "npm run manage -- createsuperuser",
+    "server:shell": "npm run manage -- shell",
+    "server:test": "npm run manage -- test",
+    "manage": "app/server/.venv/bin/python app/server/manage.py",
+    "web": "npm run dev -w app/web",
+    "web:prod": "npm run build -w app/web && npm run preview -w app/web",
+    "mobile": "npm run start -w app/mobile",
+    "mobile:prod": "npm run start -w app/mobile -- --no-dev --minify"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pierre54200/Area.git"
+  },
+  "bugs": {
+    "url": "https://github.com/pierre54200/Area/issues"
+  },
+  "homepage": "https://github.com/pierre54200/Area#readme",
+  "license": "ISC",
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
