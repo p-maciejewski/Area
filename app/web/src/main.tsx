@@ -16,8 +16,8 @@ const router = createBrowserRouter([
       { path: '/login', element: <Login /> },
       { path: '/register', element: <Register /> },
       { path: '/home', element: <Home /> },
-    ]
-  }
+    ],
+  },
 ])
 
 createRoot(document.getElementById('root')!).render(
@@ -27,3 +27,4 @@ createRoot(document.getElementById('root')!).render(
     </Suspense>
   </StrictMode>,
 )
+
