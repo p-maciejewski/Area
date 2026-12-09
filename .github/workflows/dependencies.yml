@@ -5,27 +5,14 @@ on:
   push:
     branches: [dev, main]
   schedule:
-    - cron: "17 6 * * 1"
+    - cron: "0 0 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  npm:
-    name: Web and mobile dependencies
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      # Fails on high and critical vulnerabilities
-      - name: Scan npm packages
-        run: npm audit --audit-level=high
-
-  python:
+  server:
     name: Server dependencies
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -36,6 +23,51 @@ jobs:
           python-version: "3.14"
       - name: Install pip-audit
         run: pip install pip-audit==2.10.1
-      # Fails on any known vulnerability
+      # pip-audit has no severity filter: any known vulnerability blocks
       - name: Scan Python packages
-        run: pip-audit -r app/server/requirements.txt
+        run: |
+          status=0
+          pip-audit -r app/server/requirements.txt --format markdown --output pip-audit.md || status=$?
+          [ -f pip-audit.md ] || echo "No known vulnerabilities found." > pip-audit.md
+          cat pip-audit.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependencies-server
+          path: pip-audit.md
+
+  clients:
+    name: ${{ matrix.name }} dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      # Scan both clients even if one of them fails
+      fail-fast: false
+      matrix:
+        include:
+          - name: Web
+            workspace: app/web
+            report: web
+          - name: Mobile
+            workspace: app/mobile
+            report: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Write the full report
+        run: |
+          npm audit --workspace ${{ matrix.workspace }} --json > npm-audit-${{ matrix.report }}.json || true
+          { echo '```'; npm audit --workspace ${{ matrix.workspace }} || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      # Blocks on high and critical vulnerabilities only
+      - name: Check the severity threshold
+        run: npm audit --workspace ${{ matrix.workspace }} --audit-level=high
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependencies-${{ matrix.report }}
+          path: npm-audit-${{ matrix.report }}.json
