@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router';
 import { useState } from 'react';
-import { register } from '../../api/auth';
-import { ApiError } from '../../api/client';
+import GoogleAuthButton from './GoogleAuthButton';
 
 function Register() {
   const navigate = useNavigate();
@@ -103,6 +102,12 @@ function Register() {
           >
             {loading ? "Création..." : "Register"}
           </button>
+          <div className="flex w-2/3 items-center gap-4 text-sm text-text/70">
+            <span className="h-px flex-1 bg-text/30" />
+            <span>ou</span>
+            <span className="h-px flex-1 bg-text/30" />
+          </div>
+          <GoogleAuthButton />
         </div>
 
       </div>

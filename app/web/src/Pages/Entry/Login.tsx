@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router';
 import { useState } from 'react';
-import { login } from '../../api/auth';
-import { ApiError } from '../../api/client';
+import GoogleAuthButton from './GoogleAuthButton';
 
 function Login() {
   const navigate = useNavigate();
@@ -77,6 +76,12 @@ function Login() {
           >
             {loading ? "Connexion..." : "Login"}
           </button>
+          <div className="flex w-2/3 items-center gap-4 text-sm text-text/70">
+            <span className="h-px flex-1 bg-text/30" />
+            <span>ou</span>
+            <span className="h-px flex-1 bg-text/30" />
+          </div>
+          <GoogleAuthButton />
         </div>
 
       </div>
