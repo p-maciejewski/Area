@@ -14,8 +14,6 @@ http:
         "username": "alice",
         "password": "{{password}}"
       }
-  auth:
-    type: none
 
 runtime:
   scripts:
@@ -30,3 +28,10 @@ runtime:
           expect(res.status).to.equal(201);
           expect(res.body.token).to.be.a("string");
         });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

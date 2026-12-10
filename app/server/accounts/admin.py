@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 
-from .models import User
+from .models import ExternalIdentity, User
 
 
 class AccountCreationForm(UserCreationForm):
@@ -26,3 +26,9 @@ class UserAdmin(BaseUserAdmin):
     add_fieldsets = (
         (None, {"fields": ("email", "username", "password1", "password2")}),
     )
+
+@admin.register(ExternalIdentity)
+class ExternalIdentityAdmin(admin.ModelAdmin):
+    list_display = ("user", "provider", "subject", "email", "created_at")
+    list_filter = ("provider",)
+    search_fields = ("user__email", "email", "subject")

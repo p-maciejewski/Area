@@ -48,5 +48,14 @@ class AuthResponseSerializer(serializers.Serializer):
 class DeleteSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, style={"input_type": "password"})
 
+class OAuthAuthorizeResponseSerializer(serializers.Serializer):
+    authorization_url = serializers.URLField()
+    state = serializers.CharField()
+
+
+class OAuthCallbackSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    state = serializers.CharField()
+
 class ErrorSerializer(serializers.Serializer):
     detail = serializers.CharField()

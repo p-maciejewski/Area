@@ -5,3 +5,5 @@ variables:
     value: alice@example.com
   - name: password
     value: S3cure-pass!
+  - name: oauthProvider
+    value: google

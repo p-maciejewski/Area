@@ -1,16 +1,19 @@
 from django.contrib.auth import authenticate
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .oauth import OAuthError, build_authorization_url, complete_login
 from .serializers import (
     AuthResponseSerializer,
     DeleteSerializer,
     ErrorSerializer,
     LoginSerializer,
+    OAuthAuthorizeResponseSerializer,
+    OAuthCallbackSerializer,
     RegisterSerializer,
     UserSerializer,
 )
@@ -114,3 +117,44 @@ class DeleteView(APIView):
         # Cascades to the token and to every object owned by the user
         request.user.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+class OAuthAuthorizeView(APIView):
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+
+    @extend_schema(
+        operation_id="oauthAuthorize",
+        tags=["auth"],
+        auth=[],
+        parameters=[
+            OpenApiParameter("redirect_uri", str, required=True, description="Client page that receives the code"),
+        ],
+        responses={200: OAuthAuthorizeResponseSerializer, 400: ErrorSerializer},
+    )
+    def get(self, request, provider):
+        try:
+            url, state = build_authorization_url(provider, request.query_params.get("redirect_uri", ""))
+        except OAuthError as error:
+            return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"authorization_url": url, "state": state})
+
+
+class OAuthCallbackView(APIView):
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+
+    @extend_schema(
+        operation_id="oauthCallback",
+        tags=["auth"],
+        auth=[],
+        request=OAuthCallbackSerializer,
+        responses={200: AuthResponseSerializer, 400: ErrorSerializer},
+    )
+    def post(self, request, provider):
+        serializer = OAuthCallbackSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            user = complete_login(provider, **serializer.validated_data)
+        except OAuthError as error:
+            return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+        return _auth_response(user, status.HTTP_200_OK)
