@@ -10,8 +10,34 @@ from accounts.serializers import (
     OAuthCallbackSerializer,
 )
 
-from .oauth import build_authorization_url, subscribe
+from .models import ServiceSubscription
+from .oauth import build_authorization_url, subscribe, unsubscribe
 from .serializers import SubscriptionSerializer
+
+
+class SubscriptionListView(APIView):
+    @extend_schema(
+        operation_id="subscriptionList",
+        tags=["subscriptions"],
+        responses={200: SubscriptionSerializer(many=True), 401: ErrorSerializer},
+    )
+    def get(self, request):
+        subscriptions = request.user.subscriptions.order_by("service")
+        return Response(SubscriptionSerializer(subscriptions, many=True).data)
+
+
+class SubscriptionDetailView(APIView):
+    @extend_schema(
+        operation_id="subscriptionDelete",
+        tags=["subscriptions"],
+        responses={204: None, 401: ErrorSerializer, 404: ErrorSerializer},
+    )
+    def delete(self, request, service):
+        subscription = ServiceSubscription.objects.filter(user=request.user, service=service).first()
+        if subscription is None:
+            return Response({"detail": "No subscription to this service."}, status=status.HTTP_404_NOT_FOUND)
+        unsubscribe(subscription)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class SubscriptionAuthorizeView(APIView):
