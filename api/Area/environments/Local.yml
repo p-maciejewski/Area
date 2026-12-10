@@ -7,3 +7,5 @@ variables:
     value: S3cure-pass!
   - name: oauthProvider
     value: google
+  - name: service
+    value: github
