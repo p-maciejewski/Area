@@ -1,0 +1,42 @@
+info:
+  name: Callback
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/subscriptions/{{service}}/callback"
+  body:
+    type: json
+    data: |-
+      {
+        "callback_url": "PASTE_THE_FULL_CALLBACK_ADDRESS_HERE"
+      }
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Read code and state from the address the provider redirected to
+        const raw = (req.getBody() || {}).callback_url || "";
+        const query = raw.includes("?") ? raw.split("?")[1].split("#")[0] : "";
+        const params = {};
+        for (const pair of query.split("&")) {
+          if (!pair) continue;
+          const [key, value = ""] = pair.split("=");
+          params[decodeURIComponent(key)] = decodeURIComponent(value.replace(/\+/g, " "));
+        }
+        if (!params.code || !params.state) {
+          throw new Error("Paste the full callback address (with code and state) in callback_url");
+        }
+        // Send only what the server expects
+        req.setBody({ code: params.code, state: params.state });
+    - type: tests
+      code: |-
+        test("subscription is stored", function () {
+          expect(res.status).to.equal(201);
+          expect(res.body.service).to.equal(bru.getEnvVar("service"));
+        });

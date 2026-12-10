@@ -40,10 +40,12 @@ class ExternalIdentity(models.Model):
 
 
 class OAuthState(models.Model):
-    """One login attempt: protects the callback (state) and the code exchange (PKCE)."""
+    """One login or subscription attempt: protects the callback (state) and the code exchange (PKCE)."""
 
     state = models.CharField(max_length=64, unique=True)
     provider = models.CharField(max_length=50)
+    # Set for a service subscription: only this user can end it. Empty for a login.
+    user = models.ForeignKey(User, null=True, blank=True, on_delete=models.CASCADE)
     code_verifier = models.CharField(max_length=128)
     # OIDC only: must come back unchanged inside the id_token (prevents replay)
     nonce = models.CharField(max_length=64, blank=True)

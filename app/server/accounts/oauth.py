@@ -4,7 +4,8 @@
 - GitHub only speaks OAuth 2.0: the identity is read from its API with the access token.
 
 This module only logs the user in. The access token is not kept: acting on the user's
-behalf in a service (Gmail, GitHub issues...) is a separate flow.
+behalf in a service (Gmail, GitHub issues...) is a separate flow (services/oauth.py), which
+reuses the generic pieces below: start_authorization, consume_state and exchange_code.
 """
 
 import base64
@@ -64,19 +65,20 @@ def _pkce_pair():
     return verifier, challenge
 
 
-def build_authorization_url(provider, redirect_uri):
-    """Create a login attempt and return the provider URL to send the user to."""
-    credentials = get_credentials(provider)
+def start_authorization(provider, config, credentials, redirect_uri, user=None, nonce=""):
+    """Create an authorization attempt and return the provider URL to send the user to.
+
+    user is set for a service subscription, so only that user can end the attempt.
+    """
     if redirect_uri not in settings.OAUTH_ALLOWED_REDIRECT_URIS:
         raise OAuthError("This redirect address is not allowed.")
 
-    config = PROVIDERS[provider]
     verifier, challenge = _pkce_pair()
     state = secrets.token_urlsafe(32)
-    nonce = new_nonce() if config["oidc"] else ""
     OAuthState.objects.create(
         state=state,
         provider=provider,
+        user=user,
         code_verifier=verifier,
         redirect_uri=redirect_uri,
         nonce=nonce,
@@ -97,27 +99,37 @@ def build_authorization_url(provider, redirect_uri):
     return f"{config['authorize_url']}?{urlencode(params)}", state
 
 
-def _consume_state(provider, state):
-    """Return the login attempt and delete it, so a state works only once."""
+def build_authorization_url(provider, redirect_uri):
+    """Create a login attempt and return the provider URL to send the user to."""
+    credentials = get_credentials(provider)
+    config = PROVIDERS[provider]
+    nonce = new_nonce() if config["oidc"] else ""
+    return start_authorization(provider, config, credentials, redirect_uri, nonce=nonce)
+
+
+def consume_state(provider, state, user=None):
+    """Return the attempt and delete it, so a state works only once.
+
+    A login attempt (user None) and a subscription attempt cannot be swapped.
+    """
     with transaction.atomic():
         attempt = (
             OAuthState.objects.select_for_update()
-            .filter(state=state, provider=provider)
+            .filter(state=state, provider=provider, user=user)
             .first()
         )
         if attempt is None:
-            raise OAuthError("Unknown or already used login attempt.")
+            raise OAuthError("Unknown or already used authorization attempt.")
         attempt.delete()
     if timezone.now() - attempt.created_at > STATE_LIFETIME:
-        raise OAuthError("The login attempt has expired, please try again.")
+        raise OAuthError("The authorization attempt has expired, please try again.")
     return attempt
 
 
-def _exchange_code(provider, code, attempt):
+def exchange_code(config, credentials, code, attempt):
     """Trade the authorization code for the provider tokens."""
-    credentials = get_credentials(provider)
     response = requests.post(
-        PROVIDERS[provider]["token_url"],
+        config["token_url"],
         data={
             "client_id": credentials["client_id"],
             "client_secret": credentials["client_secret"],
@@ -131,7 +143,7 @@ def _exchange_code(provider, code, attempt):
     )
     data = response.json() if response.ok else {}
     if not data.get("access_token"):
-        raise OAuthError("The provider refused the login.")
+        raise OAuthError("The provider refused the authorization.")
     return data
 
 
@@ -210,9 +222,9 @@ def _find_or_create_user(provider, profile):
 
 def complete_login(provider, code, state):
     """Check the state, exchange the code and return the matching local user."""
-    attempt = _consume_state(provider, state)
+    attempt = consume_state(provider, state)
     try:
-        token_data = _exchange_code(provider, code, attempt)
+        token_data = exchange_code(PROVIDERS[provider], get_credentials(provider), code, attempt)
         profile = PROFILE_READERS[provider](token_data, attempt)
     except OIDCError as error:
         raise OAuthError(str(error)) from error
