@@ -46,7 +46,12 @@ class AuthResponseSerializer(serializers.Serializer):
     user = UserSerializer()
 
 class DeleteSerializer(serializers.Serializer):
-    password = serializers.CharField(write_only=True, style={"input_type": "password"})
+    # Accounts with a local password confirm with it
+    password = serializers.CharField(
+        write_only=True, required=False, style={"input_type": "password"}
+    )
+    # Accounts created through Google or GitHub have no password: they type their email
+    email = serializers.EmailField(required=False)
 
 class OAuthAuthorizeResponseSerializer(serializers.Serializer):
     authorization_url = serializers.URLField()

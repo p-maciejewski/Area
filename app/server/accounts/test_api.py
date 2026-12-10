@@ -74,3 +74,24 @@ class AuthApiTests(APITestCase):
         self.assertFalse(User.objects.filter(email="alice@x.com").exists())
         # The old token no longer works
         self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
+
+    def test_account_without_password_confirms_with_email(self):
+        user = User.objects.create(email="oidc@x.com", username="oidc")
+        user.set_unusable_password()
+        user.save()
+        self.client.force_authenticate(user)
+        wrong = self.client.post("/api/auth/delete", {"email": "other@x.com"}, format="json")
+        self.assertEqual(wrong.status_code, 403)
+        # A password is useless for this account
+        guess = self.client.post("/api/auth/delete", {"password": "anything"}, format="json")
+        self.assertEqual(guess.status_code, 403)
+        ok = self.client.post("/api/auth/delete", {"email": "OIDC@x.com"}, format="json")
+        self.assertEqual(ok.status_code, 204)
+        self.assertFalse(User.objects.filter(pk=user.pk).exists())
+
+    def test_account_with_password_cannot_confirm_with_email(self):
+        token = self.register().data["token"]
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+        response = self.client.post("/api/auth/delete", {"email": "alice@x.com"}, format="json")
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(User.objects.filter(email="alice@x.com").exists())

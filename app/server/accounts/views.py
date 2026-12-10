@@ -108,14 +108,21 @@ class DeleteView(APIView):
     def post(self, request):
         serializer = DeleteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        # Ask for the password again so a stolen token cannot delete the account
-        if not request.user.check_password(serializer.validated_data["password"]):
-            return Response(
-                {"detail": "Wrong password."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-        # Cascades to the token and to every object owned by the user
-        request.user.delete()
+        data = serializer.validated_data
+        user = request.user
+
+        # Confirm again so a stolen token alone cannot delete the account
+        if user.has_usable_password():
+            confirmed = user.check_password(data.get("password", ""))
+            message = "Wrong password."
+        else:
+            confirmed = data.get("email", "").lower() == user.email.lower()
+            message = "Type the email address of your account to confirm."
+        if not confirmed:
+            return Response({"detail": message}, status=status.HTTP_403_FORBIDDEN)
+
+        # Cascades to the token, the external identities and every object owned by the user
+        user.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 class OAuthAuthorizeView(APIView):
