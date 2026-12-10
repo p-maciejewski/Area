@@ -97,7 +97,8 @@ OAUTH_ALLOWED_REDIRECT_URIS = [
     uri
     for uri in os.environ.get(
         "OAUTH_ALLOWED_REDIRECT_URIS",
-        "http://localhost:4000/auth/callback/google,http://localhost:4000/auth/callback/github",
+        "http://localhost:4000/auth/callback/google,http://localhost:4000/auth/callback/github,"
+        "http://localhost:4000/services/callback/google,http://localhost:4000/services/callback/github",
     ).split(",")
     if uri
 ]
