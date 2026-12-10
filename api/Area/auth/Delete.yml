@@ -1,0 +1,25 @@
+info:
+  name: Delete
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/delete"
+  body:
+    type: json
+    data: |-
+      {
+        "password": "{{password}}"
+      }
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("account is deleted", function () {
+          expect(res.status).to.equal(204);
+        });
