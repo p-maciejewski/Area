@@ -3,6 +3,7 @@ from rest_framework import serializers
 
 from .models import NAME_PATTERN, Edge, Node, Workflow
 from .registry import get_node_type
+from .validation import validate_workflow
 
 
 class NodeTypeSerializer(serializers.Serializer):
@@ -98,6 +99,12 @@ class WorkflowSerializer(serializers.ModelSerializer):
                 for end in (edge["source"]["name"], edge["target"]["name"]):
                     if end not in names:
                         raise serializers.ValidationError(f"A link uses the unknown node {end!r}.")
+            errors = validate_workflow(
+                data["nodes"],
+                [(edge["source"]["name"], edge["target"]["name"], edge["branch"]) for edge in data["edges"]],
+            )
+            if errors:
+                raise serializers.ValidationError(errors)
         return data
 
     @transaction.atomic
