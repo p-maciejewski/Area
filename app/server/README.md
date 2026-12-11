@@ -1,33 +1,27 @@
 # AREA server
 
-<<<<<<< HEAD
 Django application server and Celery worker, backed by PostgreSQL and Redis. Only the Django administration is available for now.
 
 Run these commands from the **root of the repository**. They need a PostgreSQL database and a root `.env` file, see [CONTRIBUTING.md](../../.github/CONTRIBUTING.md#server-django).
-=======
 Django application server and Celery worker, backed by PostgreSQL and Redis. It exposes a REST API described with OpenAPI, local login with email and password, login with Google (OpenID Connect) and GitHub (OAuth 2.0), and the Django administration.
 
 Run every command from the **root of the repository**. They need a PostgreSQL database and a root `.env` file, see [CONTRIBUTING.md](../../.github/CONTRIBUTING.md#server-django).
 
 ## Commands
->>>>>>> 0e43e6f63f1ae560fb0c9825f882e52f068a1e20
 
 | Command | What it does |
 | --- | --- |
 | `npm run server:install` | creates `app/server/.venv` and installs `requirements.txt` |
-<<<<<<< HEAD
 | `npm run server:migrate` | applies the migrations |
 | `npm run server:superuser` | creates an administrator |
 | `npm run server` | starts the server on http://localhost:8000 |
 | `npm run server:test` | runs the tests (none yet) |
-=======
 | `npm run server:migrations` | creates the migrations after a model change |
 | `npm run server:migrate` | applies the migrations |
 | `npm run server:superuser` | creates an administrator (asks for the email first) |
 | `npm run server` | starts the server on http://localhost:8000 |
 | `npm run server:test` | runs the tests |
 | `npm run server:lint` | checks the code with ruff |
->>>>>>> 0e43e6f63f1ae560fb0c9825f882e52f068a1e20
 
 To start a worker by hand, with Redis on `localhost:6379`:
 
@@ -35,9 +29,6 @@ To start a worker by hand, with Redis on `localhost:6379`:
 cd app/server
 .venv/bin/celery -A config worker --loglevel=info
 ```
-
-<<<<<<< HEAD
-=======
 With Docker, the server applies the migrations when it starts:
 
 ```bash
@@ -215,7 +206,6 @@ The Bruno folder `subscriptions` in `api/Area`, with the `service` variable set 
 4. paste it in the body of **Callback** and run it within a few minutes;
 5. run **List**, then **Delete** to unsubscribe.
 
->>>>>>> 0e43e6f63f1ae560fb0c9825f882e52f068a1e20
 ## Configuration
 
 | Variable | Default | Role |
@@ -227,9 +217,7 @@ The Bruno folder `subscriptions` in `api/Area`, with the `service` variable set 
 | `POSTGRES_HOST`, `POSTGRES_PORT` | `localhost`, `5432` | database address |
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | accepted host names, separated by commas |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:4000` | web origins allowed to call the server |
-<<<<<<< HEAD
 | `CELERY_BROKER_URL` | `redis://localhost:6379/0` | Celery broker |
-=======
 | `CELERY_BROKER_URL` | `redis://localhost:6379/0` | Celery broker |
 | `OAUTH_GOOGLE_CLIENT_ID`, `OAUTH_GOOGLE_CLIENT_SECRET` | empty | Google OAuth client, empty disables Google login and subscription |
 | `OAUTH_GITHUB_CLIENT_ID`, `OAUTH_GITHUB_CLIENT_SECRET` | empty | GitHub OAuth App, empty disables GitHub login and subscription |
@@ -251,4 +239,3 @@ npm run server:test
 | `services/test_oauth.py` | subscription flow (state bound to the user, scopes, PKCE), token refresh, list, revocation on unsubscribe |
 
 Google and GitHub are replaced by fakes in the tests: no real account or network access is needed.
->>>>>>> 0e43e6f63f1ae560fb0c9825f882e52f068a1e20
