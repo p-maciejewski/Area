@@ -42,7 +42,14 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'corsheaders',
     'rest_framework',
+<<<<<<< HEAD
     'drf_spectacular',
+=======
+    'rest_framework.authtoken',
+    'drf_spectacular',
+    'accounts',
+    'services',
+>>>>>>> 0e43e6f63f1ae560fb0c9825f882e52f068a1e20
 ]
 
 MIDDLEWARE = [
@@ -76,6 +83,29 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
+AUTH_USER_MODEL = "accounts.User"
+
+# Login with an external provider. A provider without a client id is disabled.
+OAUTH_PROVIDERS = {
+    "google": {
+        "client_id": os.environ.get("OAUTH_GOOGLE_CLIENT_ID", ""),
+        "client_secret": os.environ.get("OAUTH_GOOGLE_CLIENT_SECRET", ""),
+    },
+    "github": {
+        "client_id": os.environ.get("OAUTH_GITHUB_CLIENT_ID", ""),
+        "client_secret": os.environ.get("OAUTH_GITHUB_CLIENT_SECRET", ""),
+    },
+}
+# Client pages allowed to receive the code, separated by commas
+OAUTH_ALLOWED_REDIRECT_URIS = [
+    uri
+    for uri in os.environ.get(
+        "OAUTH_ALLOWED_REDIRECT_URIS",
+        "http://localhost:4000/auth/callback/google,http://localhost:4000/auth/callback/github,"
+        "http://localhost:4000/services/callback/google,http://localhost:4000/services/callback/github",
+    ).split(",")
+    if uri
+]
 
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
@@ -147,6 +177,15 @@ CORS_ALLOWED_ORIGINS = os.environ.get(
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+<<<<<<< HEAD
+=======
+    "DEFAULT_AUTHENTICATION_CLASSES": (
+        "accounts.authentication.BearerTokenAuthentication",
+    ),
+    "DEFAULT_PERMISSION_CLASSES": (
+        "rest_framework.permissions.IsAuthenticated",
+    ),
+>>>>>>> 0e43e6f63f1ae560fb0c9825f882e52f068a1e20
 }
 
 SPECTACULAR_SETTINGS = {

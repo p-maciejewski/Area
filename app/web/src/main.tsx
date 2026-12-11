@@ -9,22 +9,22 @@ import Register from './Pages/Entry/Register.tsx'
 import Home from './Pages/Home/Home.tsx'
 
 const router = createBrowserRouter([
-  {
-    element: <Layout />,
-    children: [
-      { path: '/', element: <EntryPage /> },
-      { path: '/login', element: <Login /> },
-      { path: '/register', element: <Register /> },
-      { path: '/home', element: <Home /> },
-    ],
-  },
+    {
+        element: <Layout />,
+        children: [
+            { path: '/', element: <EntryPage /> },
+            { path: '/login', element: <Login /> },
+            { path: '/register', element: <Register /> },
+            { path: '/home', element: <Home /> },
+        ],
+    },
 ])
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <Suspense fallback={<div>Chargement...</div>}>
-      <RouterProvider router={router} />
-    </Suspense>
-  </StrictMode>,
+    <StrictMode>
+        <Suspense fallback={<div>Chargement...</div>}>
+            <RouterProvider router={router} />
+        </Suspense>
+    </StrictMode>,
 )
 

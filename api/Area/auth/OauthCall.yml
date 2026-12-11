@@ -1,0 +1,52 @@
+info:
+  name: OAuth Callback
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/oauth/{{oauthProvider}}/callback"
+  body:
+    type: json
+    data: |-
+      {
+        "callback_url": "PASTE_THE_FULL_CALLBACK_ADDRESS_HERE"
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Read code and state from the address the provider redirected to
+        const raw = (req.getBody() || {}).callback_url || "";
+        const query = raw.includes("?") ? raw.split("?")[1].split("#")[0] : "";
+        const params = {};
+        for (const pair of query.split("&")) {
+          if (!pair) continue;
+          const [key, value = ""] = pair.split("=");
+          params[decodeURIComponent(key)] = decodeURIComponent(value.replace(/\+/g, " "));
+        }
+        if (!params.code || !params.state) {
+          throw new Error("Paste the full callback address (with code and state) in callback_url");
+        }
+        // Send only what the server expects
+        req.setBody({ code: params.code, state: params.state });
+    - type: after-response
+      code: |-
+        // Keep the token for the other requests (Me, Logout...)
+        if (res.status === 200) {
+          bru.setVar("token", res.body.token);
+        }
+    - type: tests
+      code: |-
+        test("login succeeds", function () {
+          expect(res.status).to.equal(200);
+          expect(res.body.token).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

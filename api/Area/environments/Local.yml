@@ -1,0 +1,11 @@
+variables:
+  - name: baseUrl
+    value: http://localhost:8000
+  - name: email
+    value: alice@example.com
+  - name: password
+    value: S3cure-pass!
+  - name: oauthProvider
+    value: google
+  - name: service
+    value: github

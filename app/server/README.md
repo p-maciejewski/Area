@@ -1,16 +1,33 @@
 # AREA server
 
+<<<<<<< HEAD
 Django application server and Celery worker, backed by PostgreSQL and Redis. Only the Django administration is available for now.
 
 Run these commands from the **root of the repository**. They need a PostgreSQL database and a root `.env` file, see [CONTRIBUTING.md](../../.github/CONTRIBUTING.md#server-django).
+=======
+Django application server and Celery worker, backed by PostgreSQL and Redis. It exposes a REST API described with OpenAPI, local login with email and password, login with Google (OpenID Connect) and GitHub (OAuth 2.0), and the Django administration.
+
+Run every command from the **root of the repository**. They need a PostgreSQL database and a root `.env` file, see [CONTRIBUTING.md](../../.github/CONTRIBUTING.md#server-django).
+
+## Commands
+>>>>>>> 0e43e6f63f1ae560fb0c9825f882e52f068a1e20
 
 | Command | What it does |
 | --- | --- |
 | `npm run server:install` | creates `app/server/.venv` and installs `requirements.txt` |
+<<<<<<< HEAD
 | `npm run server:migrate` | applies the migrations |
 | `npm run server:superuser` | creates an administrator |
 | `npm run server` | starts the server on http://localhost:8000 |
 | `npm run server:test` | runs the tests (none yet) |
+=======
+| `npm run server:migrations` | creates the migrations after a model change |
+| `npm run server:migrate` | applies the migrations |
+| `npm run server:superuser` | creates an administrator (asks for the email first) |
+| `npm run server` | starts the server on http://localhost:8000 |
+| `npm run server:test` | runs the tests |
+| `npm run server:lint` | checks the code with ruff |
+>>>>>>> 0e43e6f63f1ae560fb0c9825f882e52f068a1e20
 
 To start a worker by hand, with Redis on `localhost:6379`:
 
@@ -19,6 +36,186 @@ cd app/server
 .venv/bin/celery -A config worker --loglevel=info
 ```
 
+<<<<<<< HEAD
+=======
+With Docker, the server applies the migrations when it starts:
+
+```bash
+docker compose up --build -d
+docker compose exec server python manage.py test
+docker compose exec server python manage.py createsuperuser
+```
+
+> **Breaking change.** The project uses a custom user model (`accounts.User`). A database created before it must be recreated: `docker compose down -v`, or drop and recreate `area_db` locally.
+
+## Useful addresses
+
+| Address | Content |
+| --- | --- |
+| http://localhost:8000/admin | Django administration, staff only |
+| http://localhost:8000/api/docs | Swagger UI, to read and try the API |
+| http://localhost:8000/api/schema | OpenAPI description |
+
+## Layout
+
+```
+app/server/
+├── config/            project settings, root URLs, Celery
+├── accounts/          users and authentication
+│   ├── models.py      User, ExternalIdentity, OAuthState
+│   ├── authentication.py   "Authorization: Bearer <token>" header
+│   ├── views.py       API endpoints
+│   ├── oauth.py       login flow shared by Google and GitHub (state, PKCE, account linking), reused by services
+│   ├── oidc.py        OpenID Connect: checks the Google id_token
+│   └── test_*.py      tests
+└── services/          services the user subscribes to
+    ├── models.py      ServiceSubscription (one per user and service)
+    ├── fields.py      EncryptedTextField: tokens encrypted before reaching the database
+    ├── oauth.py       subscription flow, token refresh and revocation
+    ├── views.py       API endpoints
+    └── test*.py       tests
+```
+
+## API
+
+Every endpoint needs the header `Authorization: Bearer <token>`, unless it is marked as public. Errors are returned as `{"detail": "..."}` or, for invalid fields, as `{"<field>": ["..."]}`.
+
+| Method | Path | Public | What it does |
+| --- | --- | --- | --- |
+| POST | `/api/auth/register` | yes | creates an account, returns `{token, user}` |
+| POST | `/api/auth/login` | yes | logs in with email and password, returns `{token, user}` |
+| POST | `/api/auth/logout` | | revokes the token |
+| GET | `/api/auth/me` | | returns the logged-in user |
+| POST | `/api/auth/delete` | | deletes the account and everything it owns |
+| GET | `/api/auth/oauth/<provider>/authorize` | yes | starts a Google or GitHub login, returns `{authorization_url, state}` |
+| POST | `/api/auth/oauth/<provider>/callback` | yes | ends the login with `{code, state}`, returns `{token, user}` |
+| GET | `/api/subscriptions` | | lists the services the user subscribed to |
+| GET | `/api/subscriptions/<service>/authorize` | | starts a subscription, returns `{authorization_url, state}` |
+| POST | `/api/subscriptions/<service>/callback` | | ends the subscription with `{code, state}`, returns the subscription |
+| DELETE | `/api/subscriptions/<service>` | | revokes the tokens and deletes the subscription |
+
+`<provider>` and `<service>` are `google` or `github`. The full description, with every field and error, is in Swagger UI.
+
+### Local accounts
+
+- The email is the login. It is stored in lowercase and is unique without regard to case.
+- Passwords go through the Django validators: minimum length, common passwords, similarity with the email or username.
+- A disabled account (`is_active = False`) cannot log in.
+
+### Account deletion
+
+Deleting an account asks for a confirmation, so that a stolen token alone cannot delete it:
+
+- an account with a password sends `{"password": "..."}`;
+- an account created through Google or GitHub has no password and sends `{"email": "..."}`.
+
+The deletion cascades to the token, the external identities and every object owned by the user.
+
+## Login with Google and GitHub
+
+| Provider | Protocol | How the user is identified |
+| --- | --- | --- |
+| Google | OpenID Connect | the `id_token` signed by Google, checked by the server in `oidc.py` |
+| GitHub | OAuth 2.0 only | the GitHub API (`/user` and `/user/emails`), called with the access token |
+
+Both use the authorization code flow with PKCE (S256). This login only proves who the user is: the provider tokens are not kept. Acting on the user's behalf in a service (Gmail, GitHub issues) is a separate flow, see [Service subscriptions](#service-subscriptions).
+
+### Flow
+
+1. The client calls `GET /api/auth/oauth/<provider>/authorize?redirect_uri=<client page>` and keeps the returned `state`.
+2. The client sends the user to `authorization_url`. The user logs in at the provider.
+3. The provider sends the user back to `redirect_uri?code=...&state=...`. The client checks that `state` is the one it kept.
+4. The client calls `POST /api/auth/oauth/<provider>/callback` with `{code, state}` and stores the returned token.
+
+### What the server checks
+
+- `redirect_uri` belongs to `OAUTH_ALLOWED_REDIRECT_URIS`.
+- `state` was issued by the server, is used once, and is less than 10 minutes old.
+- The code exchange sends the PKCE `code_verifier`.
+- Google only: the `id_token` is signed by Google (RS256, Google public keys), its issuer is Google, its audience is our client id, it has not expired, and it carries the `nonce` of this login attempt.
+
+### Linking an external identity to a local account
+
+1. The provider identity (`sub` for Google, numeric id for GitHub) is already linked: the user is logged in to that account.
+2. Otherwise, a local account has the same email **and** the provider verified that email: the identity is linked to that account.
+3. Otherwise, a new account is created, without a local password.
+
+An email the provider did not verify is never used, because it could belong to someone else. Two different emails give two different accounts.
+
+### Provider setup
+
+**Google**: in [Google Cloud](https://console.cloud.google.com/auth/clients), create an OAuth client of type "Web application" with the redirect URI `http://localhost:4000/auth/callback/google`. While the app is in "Testing" mode, add every tester in "Audience".
+
+**GitHub**: in [Developer settings > OAuth Apps](https://github.com/settings/developers), create an OAuth App with the callback URL `http://localhost:4000`. GitHub accepts every page under it, so the same app serves the login (`/auth/callback/github`) and the subscription (`/services/callback/github`).
+
+Put the client ids and secrets in the root `.env`, never in the code. A provider without a client id is disabled.
+
+### Try it by hand
+
+The Bruno collection in `api/Area` has the requests **OAuth Authorize** and **OAuth Callback**:
+
+1. run OAuth Authorize and open `authorization_url` in a browser;
+2. log in, then copy the whole address the browser lands on;
+3. paste it in the body of OAuth Callback and run it within a few minutes;
+4. run Me to check the login.
+
+## Service subscriptions
+
+Hooks act on the user's behalf while nobody is connected, so the server keeps a delegated access to each service the user subscribes to.
+
+| Service | Scopes | Refresh token | Revocation |
+| --- | --- | --- | --- |
+| `github` | `repo` | none, GitHub OAuth App tokens do not expire | `DELETE /applications/<client_id>/token`, this token only |
+| `google` | `gmail.readonly`, `gmail.send` | yes (`access_type=offline`) | `POST https://oauth2.googleapis.com/revoke` |
+
+The OAuth clients are the ones of the login (`OAUTH_GOOGLE_*`, `OAUTH_GITHUB_*`).
+
+### Flow
+
+Same as the login, with the user's token in `Authorization`:
+
+1. `GET /api/subscriptions/<service>/authorize?redirect_uri=<client page>` returns `{authorization_url, state}`.
+2. The user accepts at the provider, which sends them back to `redirect_uri?code=...&state=...`.
+3. `POST /api/subscriptions/<service>/callback` with `{code, state}` stores the tokens. Subscribing again replaces them.
+
+On top of the login checks (state used once and less than 10 minutes old, PKCE, allowed `redirect_uri`):
+
+- the attempt belongs to the user who started it: another user, or the login callback, cannot end it;
+- every requested scope must be granted: Google lets the user untick some.
+
+### Tokens
+
+- **Encrypted**: the access and refresh tokens are encrypted with Fernet (AES + HMAC) before reaching the database. The key is derived from `DJANGO_SECRET_KEY`. After a key rotation, put the old key in `SECRET_KEY_FALLBACKS` to keep the tokens readable; without it, users have to subscribe again.
+- **Never shown**: not in the API responses, the admin, the logs, nor the text of a subscription.
+- **Refreshed before expiry**: the code that calls a service gets its token with `services.oauth.get_access_token(subscription)`. A token that expires within a minute is refreshed first, with the row locked so two workers never refresh together. A refused refresh raises `OAuthError`: the user has to subscribe again.
+- **Revoked on unsubscribe**: `DELETE /api/subscriptions/<service>` revokes the tokens at the provider, then deletes the subscription. If the provider cannot be reached, the subscription is still deleted and a warning is logged; the user can revoke the access from the provider settings.
+
+### Provider setup
+
+On top of the [login setup](#provider-setup):
+
+- **Google**: add the redirect URI `http://localhost:4000/services/callback/google` to the OAuth client, enable the Gmail API in the project, and add the two Gmail scopes in "Data access".
+- **GitHub**: nothing more if the callback URL is `http://localhost:4000`.
+
+Add the client pages to `OAUTH_ALLOWED_REDIRECT_URIS`.
+
+### Add a service
+
+1. Add an entry to `SERVICES` in `services/oauth.py`: authorization and token URLs, scopes, extra parameters and a revocation function.
+2. Add its OAuth client to `OAUTH_PROVIDERS` in `config/settings.py`, read from the environment, and to `.env.example`.
+3. Add the client page that receives the code to `OAUTH_ALLOWED_REDIRECT_URIS`.
+
+### Try it by hand
+
+The Bruno folder `subscriptions` in `api/Area`, with the `service` variable set to `github` or `google`:
+
+1. log in with **Login** to get a token;
+2. run **Authorize** and open `authorization_url` in a browser;
+3. accept, then copy the whole address the browser lands on;
+4. paste it in the body of **Callback** and run it within a few minutes;
+5. run **List**, then **Delete** to unsubscribe.
+
+>>>>>>> 0e43e6f63f1ae560fb0c9825f882e52f068a1e20
 ## Configuration
 
 | Variable | Default | Role |
@@ -30,4 +227,28 @@ cd app/server
 | `POSTGRES_HOST`, `POSTGRES_PORT` | `localhost`, `5432` | database address |
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | accepted host names, separated by commas |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:4000` | web origins allowed to call the server |
+<<<<<<< HEAD
 | `CELERY_BROKER_URL` | `redis://localhost:6379/0` | Celery broker |
+=======
+| `CELERY_BROKER_URL` | `redis://localhost:6379/0` | Celery broker |
+| `OAUTH_GOOGLE_CLIENT_ID`, `OAUTH_GOOGLE_CLIENT_SECRET` | empty | Google OAuth client, empty disables Google login and subscription |
+| `OAUTH_GITHUB_CLIENT_ID`, `OAUTH_GITHUB_CLIENT_SECRET` | empty | GitHub OAuth App, empty disables GitHub login and subscription |
+| `OAUTH_ALLOWED_REDIRECT_URIS` | the login pages `http://localhost:4000/auth/callback/<provider>` and the subscription pages `http://localhost:4000/services/callback/<service>` | client pages allowed to receive the code, separated by commas |
+
+## Tests
+
+```bash
+npm run server:test
+```
+
+| File | What it covers |
+| --- | --- |
+| `accounts/tests.py` | user model: hashed password, unique email without regard to case, admin pages |
+| `accounts/test_api.py` | register, login, logout, me, account deletion |
+| `accounts/test_oauth.py` | login flow: state, PKCE, redirect address, account linking, GitHub |
+| `accounts/test_oidc.py` | one test per attack on the Google id_token: forged signature, unsigned token, other audience, other issuer, expired token, wrong nonce |
+| `services/tests.py` | tokens encrypted at rest, key rotation, one subscription per service, admin never shows the tokens |
+| `services/test_oauth.py` | subscription flow (state bound to the user, scopes, PKCE), token refresh, list, revocation on unsubscribe |
+
+Google and GitHub are replaced by fakes in the tests: no real account or network access is needed.
+>>>>>>> 0e43e6f63f1ae560fb0c9825f882e52f068a1e20

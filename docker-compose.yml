@@ -12,6 +12,11 @@ x-server-environment: &server-environment
   POSTGRES_HOST: db
   POSTGRES_PORT: "5432"
   CELERY_BROKER_URL: redis://redis:6379/0
+  OAUTH_GOOGLE_CLIENT_ID: ${OAUTH_GOOGLE_CLIENT_ID:-}
+  OAUTH_GOOGLE_CLIENT_SECRET: ${OAUTH_GOOGLE_CLIENT_SECRET:-}
+  OAUTH_GITHUB_CLIENT_ID: ${OAUTH_GITHUB_CLIENT_ID:-}
+  OAUTH_GITHUB_CLIENT_SECRET: ${OAUTH_GITHUB_CLIENT_SECRET:-}
+  OAUTH_ALLOWED_REDIRECT_URIS: ${OAUTH_ALLOWED_REDIRECT_URIS:-http://localhost:4000/auth/callback/google,http://localhost:4000/auth/callback/github}
 
 services:
   db:
@@ -102,3 +107,4 @@ services:
 
 volumes:
   pgdata:
+
