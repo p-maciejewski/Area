@@ -3,3 +3,5 @@ extend-exclude = ["*/migrations/*"]
 [lint.per-file-ignores]
 # Node types declare their parameters and published keys as read-only class constants
 "*/nodes.py" = ["RUF012"]
+# Tests declare fake node types the same way
+"*/test_*.py" = ["RUF012"]
