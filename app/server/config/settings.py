@@ -42,14 +42,10 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'corsheaders',
     'rest_framework',
-<<<<<<< HEAD
     'drf_spectacular',
-=======
     'rest_framework.authtoken',
-    'drf_spectacular',
     'accounts',
     'services',
->>>>>>> 0e43e6f63f1ae560fb0c9825f882e52f068a1e20
 ]
 
 MIDDLEWARE = [
@@ -177,15 +173,12 @@ CORS_ALLOWED_ORIGINS = os.environ.get(
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-<<<<<<< HEAD
-=======
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "accounts.authentication.BearerTokenAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticated",
     ),
->>>>>>> 0e43e6f63f1ae560fb0c9825f882e52f068a1e20
 }
 
 SPECTACULAR_SETTINGS = {
