@@ -1,7 +1,7 @@
 from django.db import transaction
 from rest_framework import serializers
 
-from .models import NAME_PATTERN, Edge, Node, Workflow
+from .models import NAME_PATTERN, Edge, Execution, ExecutionStep, Node, Workflow
 from .registry import get_node_type
 from .validation import validate_workflow
 
@@ -133,3 +133,17 @@ def _save_graph(workflow, nodes, edges):
         Edge(source=saved[edge["source"]["name"]], target=saved[edge["target"]["name"]], branch=edge["branch"])
         for edge in edges
     )
+
+
+class ExecutionStepSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ExecutionStep
+        fields = ("position", "node_name", "status", "inputs", "outputs", "error", "started_at", "finished_at")
+
+
+class ExecutionSerializer(serializers.ModelSerializer):
+    steps = ExecutionStepSerializer(many=True)
+
+    class Meta:
+        model = Execution
+        fields = ("id", "status", "started_at", "finished_at", "steps")

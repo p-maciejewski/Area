@@ -1,5 +1,6 @@
 import time
 
+from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import generics
 from rest_framework.permissions import AllowAny
@@ -10,7 +11,12 @@ from accounts.serializers import ErrorSerializer
 
 from .models import Workflow
 from .registry import NODE_TYPES
-from .serializers import AboutSerializer, NodeTypeSerializer, WorkflowSerializer
+from .serializers import (
+    AboutSerializer,
+    ExecutionSerializer,
+    NodeTypeSerializer,
+    WorkflowSerializer,
+)
 
 # Where each kind of node appears in about.json. Conditions belong to the engine: not listed.
 ABOUT_SECTIONS = {"trigger": "actions", "reaction": "reactions"}
@@ -89,3 +95,19 @@ class WorkflowListView(OwnWorkflowsMixin, generics.ListCreateAPIView):
 )
 class WorkflowDetailView(OwnWorkflowsMixin, generics.RetrieveUpdateDestroyAPIView):
     pass
+
+
+# shortcut: only the latest runs, without pagination; add pagination when clients need older ones
+HISTORY_LENGTH = 50
+
+
+class ExecutionListView(APIView):
+    @extend_schema(
+        operation_id="workflowExecutions",
+        tags=["workflows"],
+        responses={200: ExecutionSerializer(many=True), 401: ErrorSerializer, 404: ErrorSerializer},
+    )
+    def get(self, request, pk):
+        workflow = get_object_or_404(Workflow, pk=pk, owner_id=request.user.id)
+        executions = workflow.executions.prefetch_related("steps")[:HISTORY_LENGTH]
+        return Response(ExecutionSerializer(executions, many=True).data)

@@ -53,11 +53,19 @@ app/server/
 │   ├── oauth.py       login flow shared by Google and GitHub (state, PKCE, account linking), reused by services
 │   ├── oidc.py        OpenID Connect: checks the Google id_token
 │   └── test_*.py      tests
-└── services/          services the user subscribes to
-    ├── models.py      ServiceSubscription (one per user and service)
-    ├── fields.py      EncryptedTextField: tokens encrypted before reaching the database
-    ├── oauth.py       subscription flow, token refresh and revocation
-    ├── views.py       API endpoints
+├── services/          services the user subscribes to
+│   ├── models.py      ServiceSubscription (one per user and service)
+│   ├── fields.py      EncryptedTextField: tokens encrypted before reaching the database
+│   ├── oauth.py       subscription flow, token refresh and revocation
+│   ├── views.py       API endpoints
+│   └── test*.py       tests
+└── workflows/         workflows and their engine
+    ├── models.py      Workflow, Node, Edge, HookState, ProcessedEvent, Execution, ExecutionStep
+    ├── registry.py    NodeType (interface of every Action, REAction and built-in node), @register
+    ├── nodes.py       built-in nodes: timer.every, condition.compare
+    ├── validation.py  checks run when a workflow is saved
+    ├── engine.py      runs a workflow: execute, handle_event
+    ├── views.py       API endpoints and about.json
     └── test*.py       tests
 ```
 
@@ -78,6 +86,11 @@ Every endpoint needs the header `Authorization: Bearer <token>`, unless it is ma
 | GET | `/api/subscriptions/<service>/authorize` | | starts a subscription, returns `{authorization_url, state}` |
 | POST | `/api/subscriptions/<service>/callback` | | ends the subscription with `{code, state}`, returns the subscription |
 | DELETE | `/api/subscriptions/<service>` | | revokes the tokens and deletes the subscription |
+| GET | `/about.json` | yes | services with their Actions and REActions, in the format of the subject |
+| GET | `/api/node-types` | | every node type: kind, description, parameters, published keys |
+| GET, POST | `/api/workflows` | | lists or creates the user's workflows |
+| GET, PUT, PATCH, DELETE | `/api/workflows/<id>` | | reads, replaces, changes (`name`, `enabled`) or deletes a workflow |
+| GET | `/api/workflows/<id>/executions` | | the 50 latest runs, newest first, with their steps |
 
 `<provider>` and `<service>` are `google` or `github`. The full description, with every field and error, is in Swagger UI.
 
@@ -200,6 +213,98 @@ The Bruno folder `subscriptions` in `api/Area`, with the `service` variable set 
 4. paste it in the body of **Callback** and run it within a few minutes;
 5. run **List**, then **Delete** to unsubscribe.
 
+## Workflows
+
+A workflow is a trigger (an Action), followed by reactions (REActions), with at most one condition that splits the chain in two branches. Each node is an instance of a node type from the registry.
+
+```json
+{
+  "name": "Noon shout",
+  "enabled": true,
+  "nodes": [
+    {"name": "trigger", "service": "timer", "action": "every", "parameters": {"minutes": "5"}},
+    {"name": "check", "service": "condition", "action": "compare",
+     "parameters": {"value": "{{ trigger.time }}", "operator": "contains", "expected": "12:"}},
+    {"name": "noon", "service": "github", "action": "...", "parameters": {"...": "It is {{ trigger.time }}"}},
+    {"name": "other", "service": "github", "action": "...", "parameters": {"...": "..."}}
+  ],
+  "edges": [
+    {"source": "trigger", "target": "check"},
+    {"source": "check", "target": "noon", "branch": "true"},
+    {"source": "check", "target": "other", "branch": "false"}
+  ]
+}
+```
+
+- Nodes and links are rows: there is no maximum of reactions.
+- Links name their nodes, since the client does not know their ids before the save. The server sets the `kind` of each node from its node type.
+- A save replaces all the nodes and links at once. `PATCH {"enabled": false}` changes nothing else.
+- A value published by an earlier node is written `{{ node.key }}` in a parameter.
+
+### Checks at save time
+
+A workflow that is stored can always run. Every save is refused with a message for each problem (`{"non_field_errors": [...]}`) when:
+
+- **structure**: there is not exactly one trigger, no reaction, more than one condition; a node leads to the trigger; a node has two next nodes; a branch is set on a link that does not leave a condition; the condition lacks a node on its `true` or `false` branch; two branches merge; a node is not linked to the trigger;
+- **parameters**: one is missing or unknown, or its value is refused by the node type (timer minutes, condition operator);
+- **references**: `{{ node.key }}` names a node that does not run before (unknown, later, or on the other branch), or a key that node does not publish.
+
+Anything else between `{{ }}` stays plain text.
+
+### Execution
+
+`workflows.engine` runs a workflow for one event of its trigger:
+
+| Rule | Behaviour |
+| --- | --- |
+| Order | nodes run along the links; after the condition, only the branch matching its result runs |
+| Substitution | `{{ node.key }}` is replaced by the published value, as text only: nothing is ever evaluated, and a replaced value is not read again. Numbers, booleans and lists use their JSON spelling (`true`, `["a"]`). |
+| Missing value | a key missing from what a node published, or a `null` value, becomes an empty text; the step lists these references in `inputs.missing` |
+| Failure | the first failing node stops the execution: the nodes after it do not run, and the reactions that already ran are not undone |
+| History | every node that ran gives a step with its inputs, outputs, status and error, saved as soon as it ends |
+| Once per event | `handle_event(workflow, event_id, data)` records the event before running: an event starts a workflow at most once, even with two workers. If the worker stops during the run, the event is not run again: repeating reactions that already ran (an email) is worse than missing the rest. |
+
+Hooks call `handle_event` with the events returned by the `poll` of the trigger node type.
+
+### Add a node type
+
+In the `nodes.py` of any app (it is loaded at startup):
+
+```python
+from workflows.registry import NodeType, register
+
+
+@register
+class IssueOpened(NodeType):
+    service = "github"
+    action = "issue_opened"
+    kind = "trigger"            # trigger, reaction or condition
+    description = "An issue is opened in a repository."
+    parameters = {"repository": "owner/name of the repository"}
+    publishes = {"title": "Title of the issue", "url": "Address of the issue"}
+    needs_subscription = True
+
+    def check(self, parameters):
+        # Errors on values known at save time; values with references are left out
+        return []
+
+    def poll(self, parameters, state, user):
+        # Trigger: return (events, new state); an event is {"id": "...", "data": {...}}
+        ...
+
+    # A reaction or condition implements run(self, parameters, user) instead,
+    # and returns the published values ({"result": bool} for a condition)
+```
+
+It then appears in `about.json`, in `/api/node-types` and in the builder of the clients. Two node types with the same service and action, or an unknown kind, stop the server at startup.
+
+| Built-in node | Kind | Parameters | Publishes |
+| --- | --- | --- | --- |
+| `timer.every` | trigger | `minutes` | `date`, `time` (UTC) |
+| `condition.compare` | condition | `value`, `operator` (`equals`, `not_equals`, `contains`, `not_contains`, `greater_than`, `less_than`), `expected` | `result` |
+
+Text comparisons ignore case; `greater_than` and `less_than` compare numbers.
+
 ## Configuration
 
 | Variable | Default | Role |
@@ -230,5 +335,11 @@ npm run server:test
 | `accounts/test_oidc.py` | one test per attack on the Google id_token: forged signature, unsigned token, other audience, other issuer, expired token, wrong nonce |
 | `services/tests.py` | tokens encrypted at rest, key rotation, one subscription per service, admin never shows the tokens |
 | `services/test_oauth.py` | subscription flow (state bound to the user, scopes, PKCE), token refresh, list, revocation on unsubscribe |
+| `workflows/tests.py` | models: no maximum of reactions, unique names, branches never merge, an event processed once, history kept |
+| `workflows/test_registry.py` | registry, timer and condition nodes |
+| `workflows/test_catalogue.py` | `about.json` format and `/api/node-types` |
+| `workflows/test_api.py` | workflow API: create, read, replace, enable, delete, only one's own workflows |
+| `workflows/test_validation.py` | one test per invalid structure, parameter and reference |
+| `workflows/test_engine.py` | order, condition branches, substitution as text only, missing values, failure, history, once per event |
 
 Google and GitHub are replaced by fakes in the tests: no real account or network access is needed.
