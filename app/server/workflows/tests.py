@@ -1,8 +1,9 @@
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.test import TestCase
+from django.utils import timezone
 
-from .models import Edge, Node, Workflow
+from .models import Edge, Execution, ExecutionStep, Node, ProcessedEvent, Workflow
 
 User = get_user_model()
 
@@ -61,3 +62,43 @@ class WorkflowModelTests(TestCase):
         self.assertEqual(self.client.get("/admin/workflows/workflow/").status_code, 200)
         page = self.client.get(f"/admin/workflows/workflow/{self.workflow.pk}/change/")
         self.assertContains(page, "send")
+
+
+class HistoryModelTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(email="a@x.com", username="a", password="x")
+        self.workflow = Workflow.objects.create(owner=self.user, name="Issues to mail")
+
+    def test_an_event_is_processed_once_per_workflow(self):
+        ProcessedEvent.objects.create(workflow=self.workflow, event_id="issue-1")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            ProcessedEvent.objects.create(workflow=self.workflow, event_id="issue-1")
+        # The same event can start another workflow
+        other = Workflow.objects.create(owner=self.user, name="Other")
+        ProcessedEvent.objects.create(workflow=other, event_id="issue-1")
+        self.assertEqual(ProcessedEvent.objects.count(), 2)
+
+    def test_steps_survive_the_deletion_of_their_node(self):
+        node = Node.objects.create(
+            workflow=self.workflow, name="send", kind="reaction", service="google", action="send_email"
+        )
+        execution = Execution.objects.create(workflow=self.workflow)
+        now = timezone.now()
+        for position, name in ((1, "send"), (0, "trigger")):
+            ExecutionStep.objects.create(
+                execution=execution, node=node if name == "send" else None, node_name=name,
+                position=position, status="succeeded", started_at=now, finished_at=now,
+            )
+        node.delete()
+        steps = list(execution.steps.all())
+        self.assertEqual([step.node_name for step in steps], ["trigger", "send"])
+        self.assertIsNone(steps[1].node)
+
+    def test_admin_shows_the_history_read_only(self):
+        execution = Execution.objects.create(workflow=self.workflow)
+        admin = User.objects.create_superuser(email="root@x.com", username="root", password="x")
+        self.client.force_login(admin)
+        self.assertEqual(self.client.get("/admin/workflows/execution/").status_code, 200)
+        page = self.client.get(f"/admin/workflows/execution/{execution.pk}/change/")
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(self.client.get("/admin/workflows/execution/add/").status_code, 403)

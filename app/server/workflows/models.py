@@ -65,3 +65,68 @@ class Edge(models.Model):
 
     def __str__(self):
         return f"{self.source.name} -> {self.target.name}"
+
+
+class HookState(models.Model):
+    """What the hook of a workflow already saw, kept between two checks of the trigger."""
+
+    workflow = models.OneToOneField(Workflow, on_delete=models.CASCADE, related_name="hook_state")
+    data = models.JSONField(default=dict, blank=True)
+    checked_at = models.DateTimeField(null=True, blank=True)
+
+
+class ProcessedEvent(models.Model):
+    """An event that already started the workflow. The constraint stops a second run, even with two workers."""
+
+    workflow = models.ForeignKey(Workflow, on_delete=models.CASCADE, related_name="processed_events")
+    # Id given by the service (issue id, message id...)
+    event_id = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(fields=("workflow", "event_id"), name="unique_event_per_workflow"),
+        )
+
+
+class Execution(models.Model):
+    """One run of a workflow, from its trigger to its last node."""
+
+    class Status(models.TextChoices):
+        RUNNING = "running"
+        SUCCEEDED = "succeeded"
+        FAILED = "failed"
+
+    workflow = models.ForeignKey(Workflow, on_delete=models.CASCADE, related_name="executions")
+    status = models.CharField(max_length=10, choices=Status, default=Status.RUNNING)
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-started_at",)
+
+
+class ExecutionStep(models.Model):
+    """What one node received and produced during an execution."""
+
+    class Status(models.TextChoices):
+        SUCCEEDED = "succeeded"
+        FAILED = "failed"
+
+    execution = models.ForeignKey(Execution, on_delete=models.CASCADE, related_name="steps")
+    # Kept when the workflow is edited later and the node deleted
+    node = models.ForeignKey(Node, on_delete=models.SET_NULL, null=True, blank=True)
+    node_name = models.CharField(max_length=50)
+    position = models.PositiveIntegerField()
+    status = models.CharField(max_length=10, choices=Status)
+    inputs = models.JSONField(default=dict, blank=True)
+    outputs = models.JSONField(default=dict, blank=True)
+    error = models.TextField(blank=True)
+    started_at = models.DateTimeField()
+    finished_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ("position",)
+        constraints = (
+            models.UniqueConstraint(fields=("execution", "position"), name="unique_step_position"),
+        )
