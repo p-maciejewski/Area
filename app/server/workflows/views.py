@@ -1,14 +1,16 @@
 import time
 
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, extend_schema_view
+from rest_framework import generics
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.serializers import ErrorSerializer
 
+from .models import Workflow
 from .registry import NODE_TYPES
-from .serializers import AboutSerializer, NodeTypeSerializer
+from .serializers import AboutSerializer, NodeTypeSerializer, WorkflowSerializer
 
 # Where each kind of node appears in about.json. Conditions belong to the engine: not listed.
 ABOUT_SECTIONS = {"trigger": "actions", "reaction": "reactions"}
@@ -46,3 +48,44 @@ class NodeTypeListView(APIView):
     )
     def get(self, request):
         return Response(NodeTypeSerializer(_sorted_node_types(), many=True).data)
+
+
+def _schema(operation_id, *codes):
+    return extend_schema(
+        operation_id=operation_id,
+        tags=["workflows"],
+        responses={**{code: WorkflowSerializer for code in codes}, 400: ErrorSerializer, 401: ErrorSerializer, 404: ErrorSerializer},
+    )
+
+
+class OwnWorkflowsMixin:
+    serializer_class = WorkflowSerializer
+
+    def get_queryset(self):
+        # Another user's workflow answers 404, as if it did not exist
+        return Workflow.objects.filter(owner_id=self.request.user.id).prefetch_related("nodes").order_by("-updated_at")
+
+
+@extend_schema_view(
+    get=extend_schema(
+        operation_id="workflowList", tags=["workflows"],
+        responses={200: WorkflowSerializer(many=True), 401: ErrorSerializer},
+    ),
+    post=_schema("workflowCreate", 201),
+)
+class WorkflowListView(OwnWorkflowsMixin, generics.ListCreateAPIView):
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
+
+
+@extend_schema_view(
+    get=_schema("workflowRetrieve", 200),
+    put=_schema("workflowUpdate", 200),
+    patch=_schema("workflowPartialUpdate", 200),
+    delete=extend_schema(
+        operation_id="workflowDelete", tags=["workflows"],
+        responses={204: None, 401: ErrorSerializer, 404: ErrorSerializer},
+    ),
+)
+class WorkflowDetailView(OwnWorkflowsMixin, generics.RetrieveUpdateDestroyAPIView):
+    pass
