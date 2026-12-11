@@ -2,7 +2,7 @@
 
 from unittest import mock
 
-from .engine import execute, substitute
+from .engine import execute, handle_event, substitute
 from .models import Execution, Workflow
 from .registry import NODE_TYPES, NodeType
 from .test_api import WorkflowAPITestCase, sample_workflow
@@ -102,3 +102,36 @@ class SubstituteTests(WorkflowAPITestCase):
         values, missing = substitute({"text": "{{ n.count }} {{ n.ok }} {{ n.tags }}"}, published)
         self.assertEqual(values, {"text": '3 true ["a", "b"]'})
         self.assertEqual(missing, [])
+
+
+class HandleEventTests(WorkflowAPITestCase):
+    def test_an_event_runs_the_workflow_once(self):
+        workflow = Workflow.objects.get(pk=self.create().data["id"])
+        event = {"date": "d", "time": "12:00"}
+        self.assertIsNotNone(handle_event(workflow, "event-1", event))
+        self.assertIsNone(handle_event(workflow, "event-1", event))
+        self.assertEqual(workflow.executions.count(), 1)
+        self.assertIsNotNone(handle_event(workflow, "event-2", event))
+        self.assertEqual(workflow.executions.count(), 2)
+
+
+class HistoryAPITests(WorkflowAPITestCase):
+    def test_latest_executions_first_with_their_steps(self):
+        workflow = Workflow.objects.get(pk=self.create().data["id"])
+        execute(workflow, {"date": "d", "time": "08:00"})
+        execute(workflow, {"date": "d", "time": "12:00"})
+        response = self.client.get(f"/api/workflows/{workflow.pk}/executions")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 2)
+        latest = response.data[0]
+        self.assertEqual(latest["status"], "succeeded")
+        self.assertEqual([step["node_name"] for step in latest["steps"]], ["trigger", "check", "noon"])
+        self.assertEqual(latest["steps"][0]["outputs"], {"date": "d", "time": "12:00"})
+
+    def test_only_my_history(self):
+        workflow_id = self.create().data["id"]
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(f"/api/workflows/{workflow_id}/executions").status_code, 401)
+        other = self.user.__class__.objects.create_user(email="b@x.com", username="b", password="x")
+        self.client.force_authenticate(other)
+        self.assertEqual(self.client.get(f"/api/workflows/{workflow_id}/executions").status_code, 404)

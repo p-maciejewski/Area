@@ -10,14 +10,18 @@
 - Failure: the first node that fails stops the execution. The nodes after it do not run, and
   the reactions that already ran are not undone (a sent email cannot be unsent).
 - History: every node that ran gives one step with what it received and produced.
+- Deduplication: handle_event records the event before running, so an event starts a workflow
+  at most once, even with two workers. If the worker stops during the run, the event is not
+  run again: repeating reactions that already ran (an email) is worse than missing the rest.
 """
 
 import json
 from collections import defaultdict
 
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from .models import Execution, ExecutionStep, Node
+from .models import Execution, ExecutionStep, Node, ProcessedEvent
 from .registry import get_node_type
 from .validation import REFERENCE
 
@@ -102,3 +106,16 @@ def execute(workflow, event_data):
     execution.finished_at = timezone.now()
     execution.save()
     return execution
+
+
+def handle_event(workflow, event_id, data):
+    """Entry point of the hooks: run the workflow for this event, once.
+
+    Returns the Execution, or None when this event already started the workflow.
+    """
+    try:
+        with transaction.atomic():
+            ProcessedEvent.objects.create(workflow=workflow, event_id=event_id)
+    except IntegrityError:
+        return None
+    return execute(workflow, data)
