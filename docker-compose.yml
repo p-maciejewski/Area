@@ -1,6 +1,6 @@
 name: area
 
-# Environment shared by the Django server and the Celery worker.
+# Environment
 x-server-environment: &server-environment
   DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env}
   DJANGO_DEBUG: "False"
@@ -17,6 +17,22 @@ x-server-environment: &server-environment
   OAUTH_GITHUB_CLIENT_ID: ${OAUTH_GITHUB_CLIENT_ID:-}
   OAUTH_GITHUB_CLIENT_SECRET: ${OAUTH_GITHUB_CLIENT_SECRET:-}
   OAUTH_ALLOWED_REDIRECT_URIS: ${OAUTH_ALLOWED_REDIRECT_URIS:-http://localhost:4000/auth/callback/google,http://localhost:4000/auth/callback/github}
+
+# Watch rules for the server code, shared by the server and the worker.
+# Only used with `docker compose up --watch` or `docker compose watch`.
+x-server-watch: &server-watch
+  watch:
+    # Neither gunicorn nor Celery reloads code: sync the files, then restart the container
+    - action: sync+restart
+      path: ./app/server
+      target: /app
+      ignore:
+        - .venv/
+        - __pycache__/
+        - staticfiles/
+    # New Python dependencies need a fresh image
+    - action: rebuild
+      path: ./app/server/requirements.txt
 
 services:
   db:
@@ -67,6 +83,7 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+    develop: *server-watch
 
   worker:
     build: ./app/server
@@ -86,6 +103,7 @@ services:
       timeout: 10s
       retries: 3
       start_period: 20s
+    develop: *server-watch
 
   web:
     build:
@@ -104,7 +122,16 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    develop:
+      watch:
+        # nginx serves a static Vite build, so any change requires a new image
+        - action: rebuild
+          path: ./app/web
+          ignore:
+            - node_modules/
+            - dist/
+        - action: rebuild
+          path: ./app/shared
 
 volumes:
   pgdata:
-
