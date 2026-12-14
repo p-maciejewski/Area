@@ -1,0 +1,27 @@
+info:
+  name: Authorize Google
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/subscriptions/google/authorize?redirect_uri=http://localhost:4000/services/callback/google"
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // Print the address to open in the browser
+        if (res.status === 200) {
+          console.log("Open this address in your browser:", res.body.authorization_url);
+        }
+    - type: tests
+      code: |-
+        test("returns the provider address", function () {
+          expect(res.status).to.equal(200);
+          expect(res.body.authorization_url).to.be.a("string");
+          expect(res.body.state).to.be.a("string");
+        });

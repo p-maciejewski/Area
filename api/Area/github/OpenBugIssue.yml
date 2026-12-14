@@ -1,0 +1,46 @@
+info:
+  name: Open bug issue
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "https://api.github.com/repos/{{githubRepository}}/issues"
+  headers:
+    - name: Accept
+      value: "application/vnd.github+json"
+    - name: X-GitHub-Api-Version
+      value: "2022-11-28"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "[AREA test] Login fails",
+        "body": "Opened from Bruno to test the bug triage workflow.",
+        "labels": ["bug"]
+      }
+  auth:
+    type: bearer
+    token: "{{process.env.GITHUB_TOKEN}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // Keep the issue number for the checks
+        if (res.status === 201) {
+          bru.setVar("bugIssue", res.body.number);
+          console.log("Issue opened:", res.body.html_url);
+        }
+    - type: tests
+      code: |-
+        test("issue is opened", function () {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

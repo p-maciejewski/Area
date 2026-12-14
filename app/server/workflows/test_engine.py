@@ -51,6 +51,15 @@ class EngineTests(WorkflowAPITestCase):
         self.assertEqual([name for name, _ in self.steps(execution)], ["trigger", "check", "other"])
         self.assertEqual(execution.steps.get(node_name="check").outputs, {"result": False})
 
+    def test_an_empty_branch_ends_the_execution(self):
+        data = sample_workflow(
+            nodes=sample_workflow()["nodes"][:3],
+            edges=[{"source": "trigger", "target": "check"}, {"source": "check", "target": "noon", "branch": "true"}],
+        )
+        execution = self.run_workflow(data, {"date": "2026-12-11", "time": "08:00"})
+        self.assertEqual(execution.status, Execution.Status.SUCCEEDED)
+        self.assertEqual(self.steps(execution), [("trigger", "succeeded"), ("check", "succeeded")])
+
     def test_values_flow_along_a_long_chain(self):
         nodes = [TRIGGER, shout("r0", "{{ trigger.date }}")]
         nodes += [shout(f"r{index}", f"{{{{ r{index - 1}.text }}}}!") for index in range(1, 6)]

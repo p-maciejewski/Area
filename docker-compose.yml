@@ -12,6 +12,7 @@ x-server-environment: &server-environment
   POSTGRES_HOST: db
   POSTGRES_PORT: "5432"
   CELERY_BROKER_URL: redis://redis:6379/0
+  HOOK_POLL_SECONDS: ${HOOK_POLL_SECONDS:-30}
   OAUTH_GOOGLE_CLIENT_ID: ${OAUTH_GOOGLE_CLIENT_ID:-}
   OAUTH_GOOGLE_CLIENT_SECRET: ${OAUTH_GOOGLE_CLIENT_SECRET:-}
   OAUTH_GITHUB_CLIENT_ID: ${OAUTH_GITHUB_CLIENT_ID:-}
@@ -103,6 +104,20 @@ services:
       timeout: 10s
       retries: 3
       start_period: 20s
+    develop: *server-watch
+
+  # Hooks: sends poll_all on schedule, the worker runs the checks
+  beat:
+    build: ./app/server
+    restart: unless-stopped
+    # The schedule file goes to /tmp: the app user cannot write everywhere in /app
+    command: celery -A config beat --loglevel=info --schedule /tmp/celerybeat-schedule
+    environment: *server-environment
+    depends_on:
+      redis:
+        condition: service_healthy
+      worker:
+        condition: service_healthy
     develop: *server-watch
 
   mobile:

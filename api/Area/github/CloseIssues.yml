@@ -1,0 +1,52 @@
+info:
+  name: Close test issues
+  type: http
+  seq: 5
+
+http:
+  method: PATCH
+  url: "https://api.github.com/repos/{{githubRepository}}/issues/{{bugIssue}}"
+  headers:
+    - name: Accept
+      value: "application/vnd.github+json"
+    - name: X-GitHub-Api-Version
+      value: "2022-11-28"
+  body:
+    type: json
+    data: |-
+      {
+        "state": "closed",
+        "state_reason": "not_planned"
+      }
+  auth:
+    type: bearer
+    token: "{{process.env.GITHUB_TOKEN}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // Close the other test issue too
+        if (bru.getVar("otherIssue")) {
+          await bru.sendRequest({
+            method: "PATCH",
+            url: `https://api.github.com/repos/${bru.getEnvVar("githubRepository")}/issues/${bru.getVar("otherIssue")}`,
+            headers: {
+              Accept: "application/vnd.github+json",
+              Authorization: `Bearer ${bru.getProcessEnv("GITHUB_TOKEN")}`,
+            },
+            data: { state: "closed", state_reason: "not_planned" },
+          });
+        }
+    - type: tests
+      code: |-
+        test("test issue is closed", function () {
+          expect(res.status).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

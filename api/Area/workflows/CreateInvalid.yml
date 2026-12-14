@@ -1,0 +1,52 @@
+info:
+  name: Create invalid
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/workflows"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Invalid reference",
+        "nodes": [
+          {
+            "name": "trigger",
+            "service": "github",
+            "action": "issue_opened",
+            "parameters": { "repository": "{{githubRepository}}" }
+          },
+          {
+            "name": "thank_author",
+            "service": "github",
+            "action": "comment_issue",
+            "parameters": {
+              "repository": "{{ trigger.repository }}",
+              "number": "{{ trigger.number }}",
+              "body": "Hello {{ trigger.assignee }}"
+            }
+          }
+        ],
+        "edges": [{ "source": "trigger", "target": "thank_author" }]
+      }
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("a reference to a key the trigger does not publish is refused at save", function () {
+          expect(res.status).to.equal(400);
+          expect(JSON.stringify(res.body)).to.include("assignee");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

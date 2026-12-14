@@ -169,6 +169,14 @@ def get_access_token(subscription):
     return subscription.access_token
 
 
+def access_token_for(user, service):
+    """Token of the user at a service, for the nodes. Raises OAuthError when not subscribed."""
+    subscription = ServiceSubscription.objects.filter(user=user, service=service).first()
+    if subscription is None:
+        raise OAuthError(f"Subscribe to {service} to use this node.")
+    return get_access_token(subscription)
+
+
 def unsubscribe(subscription):
     """Revoke the tokens at the provider, then delete the subscription.
 

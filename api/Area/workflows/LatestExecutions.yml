@@ -1,0 +1,40 @@
+info:
+  name: Latest executions
+  type: http
+  seq: 9
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/workflows/{{workflowId}}/executions"
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // Print the latest runs, newest first, one line per step: shows which ones sent a mail
+        const runs = res.status === 200 ? res.body.slice(0, 5) : [];
+        if (!runs.length) {
+          console.log("No execution yet: wait for the next check of the hooks (HOOK_POLL_SECONDS).");
+        }
+        for (const run of runs) {
+          const path = run.steps.map((step) => `${step.node_name}:${step.status}`).join(" -> ");
+          const errors = run.steps.filter((step) => step.error).map((step) => step.error).join(" | ");
+          console.log(`Execution ${run.id} ${run.status}: ${path}${errors ? "  ERROR " + errors : ""}`);
+        }
+    - type: tests
+      code: |-
+        test("the latest runs succeeded", function () {
+          expect(res.status).to.equal(200);
+          expect(res.body.length).to.be.greaterThan(0);
+          expect(res.body.slice(0, 5).every((run) => run.status === "succeeded")).to.equal(true);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

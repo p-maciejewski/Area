@@ -1,7 +1,8 @@
 """Checks run when a workflow is saved, so that a stored workflow can always run.
 
-Structure: one trigger first, a linear chain of reactions, at most one condition with exactly
-one node on its true branch and one on its false branch, branches that never merge.
+Structure: one trigger first, a linear chain of reactions, at most one condition, branches that
+never merge. A condition needs a node on at least one of its branches: an empty branch is valid
+and ends the workflow there ("if the issue is a bug, send a mail; otherwise do nothing").
 References: every {{ node.key }} names a node that runs before, and a key that node publishes.
 Anything else between {{ }} is plain text: the engine never evaluates it.
 """
@@ -83,8 +84,8 @@ def _check_links(nodes, edges):
         if len(sources) > 1:
             errors.append(f"{target} follows {' and '.join(sorted(sources))}: branches never merge.")
     for name, kind in kinds.items():
-        if kind == "condition" and set(links[name]) != {"true", "false"}:
-            errors.append(f"The condition {name} needs one node on its true branch and one on its false branch.")
+        if kind == "condition" and not links[name]:
+            errors.append(f"The condition {name} needs a node on its true branch, its false branch, or both.")
     return links, errors
 
 

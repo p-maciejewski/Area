@@ -1,0 +1,33 @@
+info:
+  name: Disable
+  type: http
+  seq: 7
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/api/workflows/{{workflowId}}"
+  body:
+    type: json
+    data: |-
+      {
+        "enabled": false
+      }
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("workflow is disabled", function () {
+          expect(res.status).to.equal(200);
+          expect(res.body.enabled).to.equal(false);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

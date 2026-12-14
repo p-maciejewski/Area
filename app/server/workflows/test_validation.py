@@ -42,6 +42,12 @@ class ValidationTests(WorkflowAPITestCase):
         nodes += [shout(f"r{index}", f"{{{{ r{index - 1}.text }}}}") for index in range(1, 10)]
         self.assertEqual(self.create(chain(*nodes)).status_code, 201)
 
+    def test_a_condition_branch_can_be_empty(self):
+        only_true = sample_workflow(
+            nodes=sample_workflow()["nodes"][:3], edges=[link("trigger", "check"), link("check", "noon", "true")]
+        )
+        self.assertEqual(self.create(only_true).status_code, 201)
+
     def test_structure(self):
         cases = {
             "exactly one trigger, this one has 0": chain(shout("a"), shout("b")),
@@ -64,9 +70,7 @@ class ValidationTests(WorkflowAPITestCase):
             "must be on the true or false branch": sample_workflow(
                 edges=[link("trigger", "check"), link("check", "noon"), link("noon", "other")]
             ),
-            "one node on its true branch and one on its false branch": sample_workflow(
-                edges=[link("trigger", "check"), link("check", "noon", "true"), link("noon", "other")]
-            ),
+            "needs a node on its true branch, its false branch, or both": chain(TRIGGER, shout("a"), CHECK),
             "Not linked to the trigger: a, b": chain(
                 TRIGGER, shout("c"), shout("a"), shout("b"),
                 edges=[link("trigger", "c"), link("a", "b"), link("b", "a")],

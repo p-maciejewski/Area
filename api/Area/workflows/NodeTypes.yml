@@ -16,5 +16,6 @@ runtime:
       code: |-
         test("lists the node types", function () {
           expect(res.status).to.equal(200);
-          expect(res.body.map((node) => node.service + "." + node.action)).to.include("timer.every");
+          const ids = res.body.map((node) => node.service + "." + node.action);
+          expect(ids).to.include.members(["timer.every", "github.issue_opened", "github.comment_issue", "github.add_label", "google.send_email"]);
         });

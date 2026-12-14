@@ -35,7 +35,7 @@ class CatalogueTests(APITestCase):
             services["timer"]["actions"],
             [{"name": "every", "description": NODE_TYPES[("timer", "every")].description}],
         )
-        self.assertEqual(services["github"]["reactions"][0]["name"], "comment_issue")
+        self.assertIn("comment_issue", [reaction["name"] for reaction in services["github"]["reactions"]])
         # The condition is part of the engine, not an Action or a REAction
         self.assertNotIn("condition", services)
 

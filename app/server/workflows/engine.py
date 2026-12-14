@@ -2,6 +2,7 @@
 
 - Nodes run in the order of the links. After the condition, only the branch matching its
   result runs.
+  An empty branch ends the execution there, as a success.
 - {{ node.key }} in a parameter is replaced by the value that node published. It is a text
   replacement only: nothing is ever evaluated, and a replaced value is not read again, so a
   published "{{ other.key }}" stays as it is.

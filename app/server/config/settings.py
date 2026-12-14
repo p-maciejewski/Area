@@ -157,6 +157,16 @@ STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/0")
+# Hooks: how often Celery Beat checks the trigger of every enabled workflow
+HOOK_POLL_SECONDS = float(os.environ.get("HOOK_POLL_SECONDS", "30"))
+CELERY_BEAT_SCHEDULE = {
+    "poll-workflows": {
+        "task": "workflows.tasks.poll_all",
+        "schedule": HOOK_POLL_SECONDS,
+        # A tick still queued when the next one comes is dropped, checks never pile up
+        "options": {"expires": HOOK_POLL_SECONDS},
+    },
+}
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration

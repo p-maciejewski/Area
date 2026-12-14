@@ -9,3 +9,7 @@ variables:
     value: google
   - name: service
     value: github
+  - name: githubRepository
+    value: pierre54200/test
+  - name: ownerEmail
+    value: pierreski54200@gmail.com

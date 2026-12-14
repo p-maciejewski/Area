@@ -1,0 +1,82 @@
+info:
+  name: Create bug mail
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/workflows"
+  auth:
+    type: bearer
+    token: "{{token}}"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Mail des bugs",
+        "enabled": true,
+        "nodes": [
+          {
+            "name": "trigger",
+            "service": "github",
+            "action": "issue_opened",
+            "parameters": {
+              "repository": "{{githubRepository}}"
+            }
+          },
+          {
+            "name": "is_bug",
+            "service": "condition",
+            "action": "compare",
+            "parameters": {
+              "value": ",{{ trigger.labels }},",
+              "operator": "contains",
+              "expected": ",bug,"
+            }
+          },
+          {
+            "name": "mail_owner",
+            "service": "google",
+            "action": "send_email",
+            "parameters": {
+              "to": "{{ownerEmail}}",
+              "subject": "Nouveau bug sur {{ trigger.repository }} : {{ trigger.title }}",
+              "body": "{{ trigger.author }} a ouvert un bug : {{ trigger.title }}\n\n{{ trigger.url }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "trigger",
+            "target": "is_bug"
+          },
+          {
+            "source": "is_bug",
+            "target": "mail_owner",
+            "branch": "true"
+          }
+        ]
+      }
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // Keep the new workflow for Executions
+        if (res.status === 201) {
+          bru.setVar("workflowId", res.body.id);
+        }
+    - type: tests
+      code: |-
+        test("bug mail workflow is saved", function () {
+          expect(res.status).to.equal(201);
+          expect(res.body.nodes).to.have.length(3);
+          expect(res.body.edges).to.have.length(2);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
