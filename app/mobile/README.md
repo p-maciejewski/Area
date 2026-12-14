@@ -1,19 +1,10 @@
 # AREA mobile client
 
-Android client built with React Native and Expo (Expo Router). The screens are still the Expo template.
+Android client, React Native with Expo Router. Login, a configurable server address (Settings), and the list of workflows with a switch to enable or disable each one. Building workflows is web only.
 
-Run these commands from the **root of the repository**, after `npm install`:
-
-| Command | What it does |
+| Command (from the root) | What it does |
 | --- | --- |
-| `npm run mobile` | Expo development server |
-| `npm run mobile:prod` | same code, minified and without development checks |
+| `npm run mobile` | Expo development server: scan the QR code with Expo Go, or press `a` for the emulator |
+| `npm run mobile:prod` | same code, minified |
 
-- **On a phone**: scan the QR code with Expo Go, on the same network as the computer.
-- **On an Android emulator**: press `a` in the Expo terminal.
-
-Add a dependency with `npx expo install <package>` from `app/mobile`, so its version matches the Expo SDK.
-
-## Scope
-
-The app will list workflows, enable and disable them, and show what they did. Creating workflows is web only. The server address must be configurable by the user in the app. None of this is implemented yet.
+Server address: `http://10.0.2.2:8000` on the emulator, `http://<computer IP>:8000` on a phone (add that IP to `DJANGO_ALLOWED_HOSTS`). Add dependencies with `npx expo install <package>` from `app/mobile`.
