@@ -57,7 +57,20 @@ export interface AuthResponse {
   user: User;
 }
 
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  // HTTP status, 0 when the server could not be reached
+  status: number;
+
+  constructor(message: string, status = 0) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+function authHeaders(token: string) {
+  return { Authorization: ['Bearer', token].join(' ') };
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   // Abort after 10s so a hanging connection fails instead of spinning forever.
@@ -82,7 +95,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     // The server returns errors as { "detail": "..." }
-    throw new ApiError(data.detail ?? `Server error (${response.status}).`);
+    throw new ApiError(data.detail ?? `Server error (${response.status}).`, response.status);
   }
   return data as T;
 }
@@ -131,22 +144,21 @@ export function oauthCallback(provider: 'google' | 'github', code: string, state
   });
 }
 
+// ----- Workflows (built on the web, the app lists them and turns them on or off) -----
 export function listWorkflows(token: string) {
-  return request<Workflow[]>('/api/workflows', {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  return request<Workflow[]>('/api/workflows', { headers: authHeaders(token) });
 }
 
-export function updateWorkflow(token: string, id: number, enabled: boolean) {
+export function setWorkflowEnabled(token: string, id: number, enabled: boolean) {
   return request<Workflow>(`/api/workflows/${id}`, {
     method: 'PATCH',
-    headers: { Authorization: `Bearer ${token}` },
+    headers: authHeaders(token),
     body: JSON.stringify({ enabled }),
   });
 }
 
 export function listWorkflowExecutions(token: string, id: number) {
   return request<WorkflowExecution[]>(`/api/workflows/${id}/executions`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: authHeaders(token),
   });
 }

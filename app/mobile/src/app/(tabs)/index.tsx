@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+// Workflows tab: lists the user's workflows and turns each one on or off.
+// Workflows are built on the web only; the server runs the enabled ones on its own.
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  FlatList,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
   useColorScheme,
@@ -13,195 +17,244 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Workflow, WorkflowExecution } from '@area/shared';
 import { AuthColors } from '@/constants/theme';
-import { listWorkflowExecutions, listWorkflows, updateWorkflow } from '@/lib/api';
+import { ApiError, listWorkflowExecutions, listWorkflows, setWorkflowEnabled } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
-export default function HomeScreen() {
-  const { token } = useAuth();
+function summary(workflow: Workflow) {
+  const trigger = workflow.nodes.find((node) => node.kind === 'trigger');
+  const reactions = workflow.nodes.filter((node) => node.kind === 'reaction').length;
+  const start = trigger ? `${trigger.service}.${trigger.action}` : 'no trigger';
+  return `${start}, then ${reactions} reaction${reactions === 1 ? '' : 's'}`;
+}
+
+export default function WorkflowsScreen() {
+  const { token, signOut } = useAuth();
   const scheme = useColorScheme() ?? 'light';
   const c = AuthColors[scheme];
-  const [workflows, setWorkflows] = useState<Workflow[]>([]);
+
+  const [workflows, setWorkflows] = useState<Workflow[] | null>(null);
   const [executions, setExecutions] = useState<Record<number, WorkflowExecution[]>>({});
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [busyWorkflowId, setBusyWorkflowId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<number[]>([]);
+  const [loadingHistoryId, setLoadingHistoryId] = useState<number | null>(null);
 
-  useEffect(() => {
-    if (!token) return;
-    let active = true;
-    listWorkflows(token)
-      .then((items) => {
-        if (active) setWorkflows(items);
-      })
-      .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : 'Could not load workflows.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [token]);
+  const handleError = useCallback(
+    (err: unknown) => {
+      if (err instanceof ApiError && err.status === 401) {
+        signOut();
+        return;
+      }
+      setError(err instanceof Error ? err.message : 'Something went wrong.');
+    },
+    [signOut],
+  );
 
-  const refresh = useCallback(() => {
-    setRefreshing(true);
-    setError(null);
+  const load = useCallback(async () => {
     if (!token) {
-      setRefreshing(false);
       return;
     }
-    listWorkflows(token)
-      .then(setWorkflows)
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Could not load workflows.'))
-      .finally(() => setRefreshing(false));
-  }, [token]);
-
-  async function toggleWorkflow(workflow: Workflow) {
-    if (!token) return;
-    setError(null);
-    setBusyWorkflowId(workflow.id);
     try {
-      const updated = await updateWorkflow(token, workflow.id, !workflow.enabled);
-      setWorkflows((current) => current.map((item) => item.id === updated.id ? updated : item));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not update workflow.');
+      setWorkflows(await listWorkflows(token));
+      setError(null);
+    } catch (err) {
+      handleError(err);
+    }
+  }, [token, handleError]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  async function refresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
+
+  async function toggle(workflow: Workflow, enabled: boolean) {
+    if (!token) {
+      return;
+    }
+    const replace = (value: boolean) =>
+      setWorkflows((list) =>
+        list?.map((item) => (item.id === workflow.id ? { ...item, enabled: value } : item)) ?? null,
+      );
+    replace(enabled);
+    setPending((ids) => [...ids, workflow.id]);
+    try {
+      const saved = await setWorkflowEnabled(token, workflow.id, enabled);
+      replace(saved.enabled);
+      setError(null);
+    } catch (err) {
+      replace(!enabled);
+      handleError(err);
     } finally {
-      setBusyWorkflowId(null);
+      setPending((ids) => ids.filter((id) => id !== workflow.id));
     }
   }
 
   async function loadHistory(workflow: Workflow) {
-    if (!token) return;
+    if (!token) {
+      return;
+    }
     setError(null);
-    setBusyWorkflowId(workflow.id);
+    setLoadingHistoryId(workflow.id);
     try {
       const history = await listWorkflowExecutions(token, workflow.id);
       setExecutions((current) => ({ ...current, [workflow.id]: history }));
       setExpanded((current) => ({ ...current, [workflow.id]: true }));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load execution history.');
+    } catch (err) {
+      handleError(err);
     } finally {
-      setBusyWorkflowId(null);
+      setLoadingHistoryId(null);
     }
+  }
+
+  if (workflows === null && !error) {
+    return (
+      <SafeAreaView style={[styles.safe, styles.center, { backgroundColor: c.bg }]}>
+        <ActivityIndicator color={c.accent} />
+      </SafeAreaView>
+    );
   }
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: c.bg }]}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.accent} />
-        }>
-        <Text style={[styles.title, { color: c.textHeading }]}>Mes workflows</Text>
-        <Text style={[styles.subtitle, { color: c.text }]}>
-          Les workflows activés s’exécutent automatiquement. Les événements survenus pendant une pause ne seront pas rejoués après réactivation. Tire vers le bas pour actualiser.
-        </Text>
-        <Text style={[styles.note, { color: c.text }]}>
-          Le contrôle automatique peut prendre jusqu’à une minute. Pour GitHub, seules les issues ouvertes après la création du workflow le déclenchent.
-        </Text>
-
-        {error ? (
-          <Text accessibilityRole="alert" style={[styles.error, { color: c.danger }]}>{error}</Text>
-        ) : null}
-
-        {loading ? (
-          <ActivityIndicator color={c.accent} />
-        ) : workflows.length === 0 ? (
-          <Text style={[styles.empty, { color: c.text }]}>Aucun workflow enregistré.</Text>
-        ) : workflows.map((workflow) => (
-          <View key={workflow.id} style={[styles.card, { borderColor: c.border }]}>
-            <Text style={[styles.workflowName, { color: c.textHeading }]}>{workflow.name}</Text>
-            <Text style={[styles.meta, { color: c.text }]}>
-              {workflow.nodes.length} nœud(s) · {workflow.enabled ? 'Activé' : 'Désactivé'}
+      <FlatList
+        data={workflows ?? []}
+        keyExtractor={(item) => String(item.id)}
+        contentContainerStyle={styles.list}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.accent} />}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Text style={[styles.title, { color: c.textHeading }]}>Workflows</Text>
+            <Text style={[styles.detail, { color: c.text }]}>
+              Enabled workflows run automatically. Events that occur while a workflow is paused are
+              not replayed when it is re-enabled.
             </Text>
-            <View style={styles.actions}>
+            <Text style={[styles.note, { color: c.text }]}>
+              Automatic checks can take up to a minute. For GitHub, only issues opened after the
+              workflow is created trigger it.
+            </Text>
+            {error ? (
+              <Text style={[styles.error, { color: c.danger }]} accessibilityRole="alert">
+                {error}
+              </Text>
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={
+          workflows ? (
+            <Text style={[styles.empty, { color: c.text }]}>
+              No workflow yet. Build one from the web client, then pull down to refresh.
+            </Text>
+          ) : undefined
+        }
+        renderItem={({ item }) => (
+          <View style={[styles.card, { borderColor: c.border }]}>
+            <View style={styles.cardText}>
+              <Text style={[styles.name, { color: c.textHeading }]}>{item.name}</Text>
+              <Text style={[styles.detail, { color: c.text }]}>{summary(item)}</Text>
+              <Text style={[styles.detail, { color: item.enabled ? c.accent : c.text }]}>
+                {item.enabled ? 'Enabled' : 'Disabled'}
+              </Text>
               <Pressable
                 accessibilityRole="button"
-                disabled={busyWorkflowId === workflow.id}
-                onPress={() => void toggleWorkflow(workflow)}
-                style={[styles.button, { backgroundColor: c.accent }]}>
-                <Text style={styles.buttonText}>
-                  {busyWorkflowId === workflow.id ? '…' : workflow.enabled ? 'Désactiver' : 'Activer'}
+                disabled={loadingHistoryId === item.id}
+                onPress={() => {
+                  if (expanded[item.id]) {
+                    setExpanded((current) => ({ ...current, [item.id]: false }));
+                  } else {
+                    void loadHistory(item);
+                  }
+                }}>
+                <Text style={[styles.historyButton, { color: c.accent }]}>
+                  {loadingHistoryId === item.id
+                    ? 'Loading history…'
+                    : expanded[item.id]
+                      ? 'Hide history'
+                      : executions[item.id]
+                        ? 'Refresh history'
+                        : 'Show execution history'}
                 </Text>
               </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                disabled={busyWorkflowId === workflow.id}
-                onPress={() => void loadHistory(workflow)}
-                style={[styles.secondaryButton, { borderColor: c.border }]}>
-                <Text style={[styles.secondaryText, { color: c.textHeading }]}>
-                  {busyWorkflowId === workflow.id
-                    ? 'Chargement…'
-                    : expanded[workflow.id] ? 'Rafraîchir l’historique' : 'Afficher l’historique'}
-                </Text>
-              </Pressable>
-              {expanded[workflow.id] ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setExpanded((current) => ({ ...current, [workflow.id]: false }))}
-                  style={[styles.secondaryButton, { borderColor: c.border }]}>
-                  <Text style={[styles.secondaryText, { color: c.textHeading }]}>Masquer</Text>
-                </Pressable>
-              ) : null}
             </View>
-
-            {expanded[workflow.id] && (
+            <Switch
+              value={item.enabled}
+              disabled={pending.includes(item.id)}
+              onValueChange={(value) => toggle(item, value)}
+              trackColor={{ true: c.accent, false: c.border }}
+              accessibilityLabel={`${item.enabled ? 'Disable' : 'Enable'} ${item.name}`}
+            />
+            {expanded[item.id] ? (
               <View style={[styles.history, { borderTopColor: c.border }]}>
-                {executions[workflow.id]?.length ? executions[workflow.id].map((execution) => (
-                  <View key={execution.id} style={styles.execution}>
-                    <Text style={[styles.executionTitle, { color: c.textHeading }]}>
-                      Exécution #{execution.id} · {execution.status}
-                      {execution.started_at ? ` · ${new Date(execution.started_at).toLocaleString()}` : ''}
-                    </Text>
-                    {execution.steps.map((step) => (
-                      <View key={`${execution.id}-${step.position}`} style={styles.step}>
-                        <Text style={[styles.stepTitle, { color: c.textHeading }]}>
-                          {step.node_name} · {step.status}
-                        </Text>
-                        {step.error ? (
-                          <Text style={[styles.stepError, { color: c.danger }]}>{step.error}</Text>
-                        ) : null}
-                        <Text selectable style={[styles.json, { color: c.text }]}>
-                          Entrées : {JSON.stringify(step.inputs)}
-                        </Text>
-                        <Text selectable style={[styles.json, { color: c.text }]}>
-                          Sorties : {JSON.stringify(step.outputs)}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                )) : (
-                  <Text style={[styles.meta, { color: c.text }]}>Aucune exécution pour le moment.</Text>
+                {executions[item.id]?.length ? (
+                  executions[item.id].map((execution) => (
+                    <View key={execution.id} style={styles.execution}>
+                      <Text style={[styles.executionTitle, { color: c.textHeading }]}>
+                        Execution #{execution.id} · {execution.status}
+                        {execution.started_at
+                          ? ` · ${new Date(execution.started_at).toLocaleString()}`
+                          : ''}
+                      </Text>
+                      {execution.steps.map((step) => (
+                        <View key={`${execution.id}-${step.position}`} style={styles.step}>
+                          <Text style={[styles.stepTitle, { color: c.textHeading }]}>
+                            {step.node_name} · {step.status}
+                          </Text>
+                          {step.error ? (
+                            <Text style={[styles.stepError, { color: c.danger }]}>{step.error}</Text>
+                          ) : null}
+                          <Text selectable style={[styles.json, { color: c.text }]}>
+                            Inputs: {JSON.stringify(step.inputs)}
+                          </Text>
+                          <Text selectable style={[styles.json, { color: c.text }]}>
+                            Outputs: {JSON.stringify(step.outputs)}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  ))
+                ) : (
+                  <Text style={[styles.meta, { color: c.text }]}>No executions yet.</Text>
                 )}
               </View>
-            )}
+            ) : null}
           </View>
-        ))}
-      </ScrollView>
+        )}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  content: { padding: 20, gap: 14, paddingBottom: 40 },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  list: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 120, gap: 12 },
+  header: { gap: 8, marginBottom: 8 },
   title: { fontSize: 28, fontWeight: '700' },
-  subtitle: { fontSize: 14, lineHeight: 20 },
-  note: { fontSize: 12, lineHeight: 17 },
   error: { fontSize: 14 },
-  empty: { paddingVertical: 24, textAlign: 'center' },
-  card: { borderWidth: 1, borderRadius: 12, padding: 16, gap: 10 },
-  workflowName: { fontSize: 18, fontWeight: '600' },
+  empty: { fontSize: 15, lineHeight: 22 },
+  card: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 16,
+  },
+  cardText: { flex: 1, gap: 4, minWidth: 180 },
+  name: { fontSize: 17, fontWeight: '600' },
+  detail: { fontSize: 14, lineHeight: 20 },
+  note: { fontSize: 12, lineHeight: 17 },
+  historyButton: { fontSize: 14, fontWeight: '500', paddingTop: 4 },
   meta: { fontSize: 13 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 },
-  button: { borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 },
-  buttonText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  secondaryButton: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 },
-  secondaryText: { fontSize: 14, fontWeight: '500' },
-  history: { borderTopWidth: 1, paddingTop: 12, gap: 12 },
+  history: { flexBasis: '100%', borderTopWidth: 1, paddingTop: 12, gap: 12 },
   execution: { gap: 10 },
   executionTitle: { fontSize: 14, fontWeight: '600' },
   step: { gap: 4, paddingLeft: 10 },

@@ -9,3 +9,5 @@ variables:
     value: google
   - name: service
     value: github
+  - name: repository
+    value: p-maciejewski/test

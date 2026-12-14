@@ -1,0 +1,62 @@
+info:
+  name: Create
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/workflows"
+  body:
+    type: json
+    # {{repository}} comes from the environment. The {{ node.key }} references are read by the
+    # server, not by Bruno: no variable has these names, so Bruno sends them unchanged.
+    data: |-
+      {
+        "name": "Triage new issues",
+        "enabled": true,
+        "nodes": [
+          {"name": "trigger", "service": "github", "action": "issue_opened",
+           "parameters": {"repository": "{{repository}}"}},
+          {"name": "is_bug", "service": "condition", "action": "compare",
+           "parameters": {"value": "{{ trigger.title }}", "operator": "contains", "expected": "bug"}},
+          {"name": "label", "service": "github", "action": "add_label",
+           "parameters": {"repository": "{{repository}}", "issue": "{{ trigger.number }}", "label": "bug"}},
+          {"name": "label_triage", "service": "github", "action": "add_label",
+           "parameters": {"repository": "{{repository}}", "issue": "{{ trigger.number }}", "label": "to-triage"}},
+          {"name": "answer_bug", "service": "github", "action": "comment_issue",
+           "parameters": {"repository": "{{repository}}", "issue": "{{ trigger.number }}",
+                          "text": "Thanks @{{ trigger.author }}, labels: {{ label_triage.labels }}"}},
+          {"name": "answer_other", "service": "github", "action": "comment_issue",
+           "parameters": {"repository": "{{repository}}", "issue": "{{ trigger.number }}",
+                          "text": "Thanks, we will read it soon."}}
+        ],
+        "edges": [
+          {"source": "trigger", "target": "is_bug"},
+          {"source": "is_bug", "target": "label", "branch": "true"},
+          {"source": "label", "target": "label_triage"},
+          {"source": "label_triage", "target": "answer_bug"},
+          {"source": "is_bug", "target": "answer_other", "branch": "false"}
+        ]
+      }
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // Keep the new workflow for Executions
+        if (res.status === 201) {
+          bru.setVar("workflowId", res.body.id);
+        }
+    - type: tests
+      code: |-
+        test("workflow is created with its 6 nodes", function () {
+          expect(res.status).to.equal(201);
+          expect(res.body.nodes).to.have.lengthOf(6);
+        });
+        test("the references were sent unchanged", function () {
+          const answer = res.body.nodes.find((node) => node.name === "answer_bug");
+          expect(answer.parameters.text).to.include("{{ trigger.author }}");
+        });
