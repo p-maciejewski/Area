@@ -63,3 +63,23 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+
+// Values mirror app/web/src/index.css so the login/register screens match the web theme.
+export const AuthColors = {
+  light: {
+    text: '#6b6375',
+    textHeading: '#08060d',
+    bg: '#ffffff',
+    border: '#e5e4e7',
+    accent: '#aa3bff',
+    danger: '#e5484d',
+  },
+  dark: {
+    text: '#9ca3af',
+    textHeading: '#f3f4f6',
+    bg: '#16171d',
+    border: '#2e303a',
+    accent: '#c084fc',
+    danger: '#ff6369',
+  },
+} as const;
