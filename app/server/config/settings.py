@@ -158,6 +158,17 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/0")
 
+# Seconds between two checks of the triggers of the enabled workflows (Celery beat)
+HOOK_INTERVAL_SECONDS = int(os.environ.get("HOOK_INTERVAL_SECONDS", "60"))
+CELERY_BEAT_SCHEDULE = {
+    "check-hooks": {
+        "task": "workflows.tasks.check_hooks",
+        "schedule": HOOK_INTERVAL_SECONDS,
+        # A tick that no worker took in time is dropped instead of piling up behind the next ones
+        "options": {"expires": HOOK_INTERVAL_SECONDS},
+    },
+}
+
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
