@@ -47,12 +47,12 @@ export default function OAuthCallbackScreen() {
           <>
             <Text style={[styles.error, { color: c.danger }]}>{error}</Text>
             <Pressable onPress={() => router.replace('/login')}>
-              <Text style={[styles.link, { color: c.accent }]}>Back to login</Text>
+              <Text style={[styles.link, { color: c.textHeading }]}>Back to login</Text>
             </Pressable>
           </>
         ) : (
           <>
-            <ActivityIndicator color={c.accent} />
+            <ActivityIndicator color={c.textHeading} />
             <Text style={[styles.text, { color: c.text }]}>Signing you in…</Text>
           </>
         )}

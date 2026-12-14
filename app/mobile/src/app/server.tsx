@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AuthColors } from '@/constants/theme';
 import { getDefaultServerUrl, getServerUrl, pingServer, setServerUrl } from '@/lib/api';
 
-export default function SettingsScreen() {
+export default function ServerScreen() {
   const router = useRouter();
   const scheme = useColorScheme() ?? 'light';
   const c = AuthColors[scheme];
@@ -39,15 +39,15 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: c.bg }]}>
       <View style={styles.center}>
-        <View style={styles.card}>
+        <View style={[styles.card, { backgroundColor: c.card }]}>
           <Text style={[styles.title, { color: c.textHeading }]}>Server address</Text>
           <Text style={[styles.hint, { color: c.text }]}>
-            Address of the AREA application server the app talks to.
+            Address of the AREA server the app talks to.
           </Text>
 
           <TextInput
             style={[styles.input, { borderColor: c.border, color: c.textHeading }]}
-            placeholder="http://10.0.2.2:8000"
+            placeholder={getDefaultServerUrl()}
             placeholderTextColor={c.text}
             autoCapitalize="none"
             autoCorrect={false}
@@ -59,17 +59,10 @@ export default function SettingsScreen() {
             }}
           />
 
-          {status === 'ok' ? (
-            <Text style={[styles.status, { color: c.accent }]}>Server reachable</Text>
-          ) : null}
-          {status === 'ko' ? (
-            <Text style={[styles.status, { color: c.danger }]}>No answer from this address</Text>
-          ) : null}
+          {status === 'ok' ? <Text style={[styles.status, { color: '#4ade80' }]}>Server reachable</Text> : null}
+          {status === 'ko' ? <Text style={[styles.status, { color: c.danger }]}>No answer from this address</Text> : null}
 
-          <Pressable
-            style={[styles.secondary, { borderColor: c.border }]}
-            disabled={testing}
-            onPress={test}>
+          <Pressable style={[styles.secondary, { borderColor: c.border }]} disabled={testing} onPress={test}>
             {testing ? (
               <ActivityIndicator color={c.textHeading} />
             ) : (
@@ -77,18 +70,15 @@ export default function SettingsScreen() {
             )}
           </Pressable>
 
-          <Pressable style={[styles.primary, { backgroundColor: c.accent }]} onPress={save}>
-            <Text style={styles.primaryText}>Save</Text>
+          <Pressable style={[styles.primary, { backgroundColor: c.btn, borderColor: c.border }]} onPress={save}>
+            <Text style={[styles.primaryText, { color: c.textHeading }]}>Save</Text>
           </Pressable>
 
           <Pressable onPress={() => setUrl(getDefaultServerUrl())}>
-            <Text style={[styles.link, { color: c.text }]}>
-              Reset to default ({getDefaultServerUrl()})
-            </Text>
+            <Text style={[styles.link, { color: c.text }]}>Reset to default</Text>
           </Pressable>
-
           <Pressable onPress={() => router.back()}>
-            <Text style={[styles.link, { color: c.accent }]}>Back</Text>
+            <Text style={[styles.link, { color: c.textHeading }]}>Back</Text>
           </Pressable>
         </View>
       </View>
@@ -99,20 +89,14 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', paddingHorizontal: 24 },
-  card: { width: '100%', maxWidth: 400, alignSelf: 'center', gap: 12 },
+  card: { width: '100%', maxWidth: 420, alignSelf: 'center', borderRadius: 16, padding: 28, gap: 12 },
   title: { fontSize: 24, fontWeight: '700', textAlign: 'center' },
   hint: { fontSize: 14, textAlign: 'center', marginBottom: 4 },
-  input: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
-  },
+  input: { borderWidth: 2, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16 },
   status: { fontSize: 14, textAlign: 'center' },
-  secondary: { borderWidth: 1, borderRadius: 10, paddingVertical: 13, alignItems: 'center' },
+  secondary: { borderWidth: 1, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
   secondaryText: { fontSize: 16, fontWeight: '500' },
-  primary: { borderRadius: 10, paddingVertical: 14, alignItems: 'center' },
-  primaryText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  link: { textAlign: 'center', marginTop: 4, fontSize: 14 },
+  primary: { borderWidth: 1, borderRadius: 16, paddingVertical: 14, alignItems: 'center' },
+  primaryText: { fontSize: 16, fontWeight: '600' },
+  link: { textAlign: 'center', fontSize: 14, marginTop: 2 },
 });

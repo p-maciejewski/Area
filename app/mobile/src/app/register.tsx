@@ -5,6 +5,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -23,18 +24,23 @@ export default function RegisterScreen() {
   const scheme = useColorScheme() ?? 'light';
   const c = AuthColors[scheme];
 
-  const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function runRegister() {
     setError('');
+    if (password !== confirm) {
+      setError('Les deux mots de passe ne correspondent pas.');
+      return;
+    }
     setBusy(true);
     try {
       const { token } = await register(email.trim(), username.trim(), password);
-      await signIn(token); // the route guard then redirects to the tabs
+      await signIn(token);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e));
     } finally {
@@ -44,33 +50,29 @@ export default function RegisterScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: c.bg }]}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.center}>
-          <View style={styles.card}>
-            <Text style={[styles.brand, { color: c.textHeading }]}>AREA</Text>
-            <Text style={[styles.subtitle, { color: c.text }]}>Create your account</Text>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <View style={[styles.card, { backgroundColor: c.card }]}>
+            <Text style={[styles.title, { color: c.textHeading }]}>Register</Text>
 
             {error ? <Text style={[styles.error, { color: c.danger }]}>{error}</Text> : null}
 
             <TextInput
               style={[styles.input, { borderColor: c.border, color: c.textHeading }]}
-              placeholder="Email"
-              placeholderTextColor={c.text}
-              autoCapitalize="none"
-              autoComplete="email"
-              keyboardType="email-address"
-              value={email}
-              onChangeText={setEmail}
-            />
-            <TextInput
-              style={[styles.input, { borderColor: c.border, color: c.textHeading }]}
-              placeholder="Username"
+              placeholder="Name"
               placeholderTextColor={c.text}
               autoCapitalize="none"
               value={username}
               onChangeText={setUsername}
+            />
+            <TextInput
+              style={[styles.input, { borderColor: c.border, color: c.textHeading }]}
+              placeholder="Email"
+              placeholderTextColor={c.text}
+              autoCapitalize="none"
+              keyboardType="email-address"
+              value={email}
+              onChangeText={setEmail}
             />
             <TextInput
               style={[styles.input, { borderColor: c.border, color: c.textHeading }]}
@@ -80,23 +82,31 @@ export default function RegisterScreen() {
               value={password}
               onChangeText={setPassword}
             />
+            <TextInput
+              style={[styles.input, { borderColor: c.border, color: c.textHeading }]}
+              placeholder="Confirm password"
+              placeholderTextColor={c.text}
+              secureTextEntry
+              value={confirm}
+              onChangeText={setConfirm}
+            />
 
             <Pressable
-              style={[styles.primary, { backgroundColor: c.accent }]}
+              style={[styles.primary, { backgroundColor: c.btn, borderColor: c.border }]}
               disabled={busy}
               onPress={runRegister}>
               {busy ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={c.textHeading} />
               ) : (
-                <Text style={styles.primaryText}>Sign up</Text>
+                <Text style={[styles.primaryText, { color: c.textHeading }]}>Register</Text>
               )}
             </Pressable>
 
             <Pressable onPress={() => router.replace('/login')}>
-              <Text style={[styles.link, { color: c.accent }]}>Already have an account? Log in</Text>
+              <Text style={[styles.link, { color: c.textHeading }]}>Déjà un compte ? Login</Text>
             </Pressable>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -105,19 +115,12 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   flex: { flex: 1 },
-  center: { flex: 1, justifyContent: 'center', paddingHorizontal: 24 },
-  card: { width: '100%', maxWidth: 400, alignSelf: 'center', gap: 14 },
-  brand: { fontSize: 34, fontWeight: '800', textAlign: 'center', letterSpacing: 1 },
-  subtitle: { fontSize: 16, textAlign: 'center', marginBottom: 8 },
+  scroll: { flexGrow: 1, justifyContent: 'center', padding: 24 },
+  card: { width: '100%', maxWidth: 420, alignSelf: 'center', borderRadius: 16, padding: 28, gap: 18 },
+  title: { fontSize: 30, fontWeight: '700', textAlign: 'center', marginBottom: 6 },
   error: { fontSize: 14, textAlign: 'center' },
-  input: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
-  },
-  primary: { borderRadius: 10, paddingVertical: 14, alignItems: 'center', marginTop: 4 },
-  primaryText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  link: { textAlign: 'center', marginTop: 8, fontSize: 15 },
+  input: { borderWidth: 2, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16 },
+  primary: { borderWidth: 1, borderRadius: 16, paddingVertical: 14, alignItems: 'center', marginTop: 4 },
+  primaryText: { fontSize: 18, fontWeight: '600' },
+  link: { textAlign: 'center', marginTop: 6, fontSize: 15 },
 });

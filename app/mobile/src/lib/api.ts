@@ -56,6 +56,14 @@ export interface AuthResponse {
   user: User;
 }
 
+export interface Workflow {
+  id: number;
+  name: string;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export class ApiError extends Error {}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -127,5 +135,23 @@ export function oauthCallback(provider: 'google' | 'github', code: string, state
   return request<AuthResponse>(`/api/auth/oauth/${provider}/callback`, {
     method: 'POST',
     body: JSON.stringify({ code, state }),
+  });
+}
+
+// Adds the stored Bearer token to a request.
+async function authHeaders(): Promise<Record<string, string>> {
+  const token = await getToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+export async function listWorkflows(): Promise<Workflow[]> {
+  return request<Workflow[]>('/api/workflows', { headers: await authHeaders() });
+}
+
+export async function setWorkflowEnabled(id: number, enabled: boolean): Promise<Workflow> {
+  return request<Workflow>(`/api/workflows/${id}`, {
+    method: 'PATCH',
+    headers: await authHeaders(),
+    body: JSON.stringify({ enabled }),
   });
 }
