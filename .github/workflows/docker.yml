@@ -20,10 +20,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build the images
-        run: docker compose build
-      # Fails if a service does not become healthy
+        run: docker compose build server worker web
       - name: Start the stack
-        run: docker compose up --detach --wait --wait-timeout 180
+        run: docker compose up --detach --wait --wait-timeout 180 server worker web db redis
       - name: Check that the server and the web client answer
         run: |
           curl --fail --silent --show-error --output /dev/null http://localhost:8000/admin/login/
