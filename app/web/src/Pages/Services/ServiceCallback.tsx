@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, TOKEN_KEY } from '../../api'
-
-const pendingStateKey = (service: string) => `area-service-oauth-state:${service}`
+import { pendingStateKey } from './serviceOAuth'
 
 function ServiceCallback() {
   const navigate = useNavigate()
