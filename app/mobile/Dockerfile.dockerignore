@@ -1,0 +1,12 @@
+.git/
+.env
+**/node_modules/
+**/dist/
+app/server/
+app/web/*
+!app/web/package.json
+app/mobile/android/
+app/mobile/ios/
+app/mobile/.expo/
+docs/
+poc/
