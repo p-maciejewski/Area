@@ -149,6 +149,15 @@ export function createApiClient(baseUrl: string) {
         method: 'POST',
         body: { email, username, password },
       }),
+    authorizeLogin: (provider: string, redirectUri: string) =>
+      request<OAuthAuthorization>(
+        `/api/auth/oauth/${encodeURIComponent(provider)}/authorize?${new URLSearchParams({ redirect_uri: redirectUri })}`,
+      ),
+    completeLogin: (provider: string, code: string, state: string) =>
+      request<AuthResponse>(`/api/auth/oauth/${encodeURIComponent(provider)}/callback`, {
+        method: 'POST',
+        body: { code, state },
+      }),
     logout: (token: string) =>
       request<void>('/api/auth/logout', { method: 'POST', token }),
     getMe: (token: string) => request<User>('/api/auth/me', { token }),
