@@ -6,7 +6,7 @@ import Layout from './Layout.tsx'
 import EntryPage from './Pages/Entry/EntryPage.tsx'
 import Login from './Pages/Entry/Login.tsx'
 import Register from './Pages/Entry/Register.tsx'
-import Home from './Pages/Home/Home.tsx'
+import Home from './Pages/Home/WorkflowDashboard.tsx'
 
 const router = createBrowserRouter([
     {
