@@ -1,52 +1,32 @@
 # AREA: task breakdown
 
-## 1. Calendar
+Plan W1, MVP end of W4, Final end of W8 (assumed). Each task is a GitHub issue. Columns: owner, week, tasks that must finish first. Changes at the MVP: [mvp-review.md](mvp-review.md).
 
-Weeks are counted from the start of the project. The subject sets the Plan one week after the start and the MVP four weeks after the start. The Final date is an assumption to be confirmed.
-
-| Week     | Dates           | Milestone                         |
-| -------- | --------------- | --------------------------------- |
-| W1       | to be completed | **Plan** (end of W1)              |
-| W2 to W4 | to be completed | **MVP** (end of W4)               |
-| W5 to W8 | to be completed | **Final** (end of W8, assumption) |
-
-## 2. Roles
+## Roles
 
 | Member | Main role | Additional features |
 | --- | --- | --- |
 | PA | Workflow engine, server core | ENG-TEMPLATES (back-end), ENG-ADR |
-| Pierre | Authentication, services, hooks, infrastructure (Docker Compose, CI) | SEC-GDPR, SYS-HEALTH, SEC-DEPS, SYS-SECRETS |
+| Pierre | Authentication, services, hooks, infrastructure | SEC-GDPR, SYS-HEALTH, SEC-DEPS, SYS-SECRETS |
 | Tristan | Web client, builder | ENG-TEMPLATES (web), ENG-ADMIN |
 | Florian | Mobile client | none |
 
-Every member also implements at least one service on the server, so the connectors are spread across the team.
+Every member also implements at least one service.
 
-## 3. Services (to be confirmed)
+## Services
 
-The subject requires at least **5 services**, at least **3 of them through OAuth2**, and at least **10 Actions + REActions** in total, counted on the less complete client.
+At least 5 services, 3 through OAuth2, each with an Action and a REAction, and 10 Actions + REActions in total. The built-in timer is not counted.
 
-| Service | Auth | Owner | Example Action | Example REAction |
+| Service | Auth | Owner | Actions | REActions |
 | --- | --- | --- | --- | --- |
-| GitHub | OAuth2 | PA | an issue is opened | comment on an issue |
-| Google (Gmail) | OAuth2 | Pierre | an email is received | send an email |
-| Spotify | OAuth2 | Tristan | a track is added to a playlist | add a track to a playlist |
-| Discord | webhook / bot | Florian | a message is posted | send a message |
-| Notion | OAuth2 | to be decided | a page is added to a database | create a page |
+| GitHub | OAuth2 | PA | `issue_opened`, `pull_request_opened` | `comment_issue`, `add_label`, `create_issue` |
+| Google (Gmail) | OAuth2 | Pierre | `email_received` | `send_email` |
+| Google Calendar | OAuth2 | Pierre | `event_starting` | `create_event` |
+| Microsoft Teams | OAuth2 | Pierre | `chat_message_received` | `send_chat_message` |
+| Discord | bot and webhook | Florian | `message_with_keyword` | `send_message` |
+| Notion | OAuth2 | Tristan | `card_added` | `create_card` |
 
-Target: 2 or 3 Actions and REActions per service, for 12 to 14 in total.
-
-A **timer** (a date or time is reached) is provided as a built-in trigger of the engine, not as a service: it needs no account and is not counted in the number of services. It remains useful for tests and demonstrations.
-
-## 4. How to read the tables
-
-- **ID**: `M` = MVP, `F` = Final. Each task becomes one GitHub issue.
-- **Owner**: the member responsible. "All" means each member does their own share.
-- **Week**: when the task is scheduled.
-- **Depends on**: tasks that must be finished first.
-
-## 5. MVP milestone (W2 to W4)
-
-The MVP must deliver a reproducibly deployable product, a workflow running end to end with a trigger, at least two reactions and one condition, a served OpenAPI description covering the MVP endpoints, automated lint, tests and build on every contribution, a first technical documentation, an updated plan, and observable progress on at least a third of the feature points (at least 4 of 11).
+## MVP (W2 to W4)
 
 ### Infrastructure
 
@@ -103,9 +83,7 @@ The MVP must deliver a reproducibly deployable product, a workflow running end t
 | M29 | Update this plan and write the analysis of meaningful changes | All | W4 | |
 | M30 | Decide whether to revise the selection of additional features (last opportunity) | All | W4 | M29 |
 
-## 6. Final milestone (W5 to W8)
-
-The Final milestone must deliver the complete product with every selected feature, the documentation that lets someone else take it over, the accessibility audit report, the final planning artifacts, the post-mortem, and a presentation with a live demonstration.
+## Final (W5 to W8)
 
 ### Product
 
@@ -153,14 +131,6 @@ The Final milestone must deliver the complete product with every selected featur
 | F25 | Presentation with live demonstration, plus a fallback recording for demos relying on third parties | All | W8 | F02, F22 |
 | F26 | Individual defense: each member prepares the architecture decision they contributed to | All | W8 | |
 
-## 7. Critical path
+## Critical path
 
-The longest chain of dependencies decides whether the MVP is on time:
-
-M01 (skeleton) → M07 (data model) → M11 (registry) → M12 (validation) → M13 (engine) → M26 (end-to-end demo)
-
-Any delay on these tasks delays the MVP. They are owned by PA, so the other members should avoid blocking him (for example by agreeing early on the data model and the OpenAPI contract).
-
-## 8. Updates
-
-This breakdown is revised at the MVP milestone. Every meaningful change is recorded with its reason and its cost, as the subject requires.
+M01 → M07 → M11 → M12 → M13 → M26, owned by PA: the others agree early on the data model and the OpenAPI contract so as not to block him.
