@@ -1,0 +1,33 @@
+# Dependency scanning (SEC-DEPS)
+
+`.github/workflows/dependencies.yml` scans the server and both clients on every pull request, every push to `dev` and `main`, daily at 00:00 UTC, and on demand.
+
+| Part | Tool | Blocks from |
+| --- | --- | --- |
+| Server | `pip-audit` | any known vulnerability (no severity filter) |
+| Web, mobile | `npm audit` per workspace | high |
+
+**Blocking**: the three jobs are required checks in the repository ruleset on `main` and `dev` (Settings > Rules), and direct pushes are forbidden, so a failing scan disables the merge.
+
+**Report**: run summary and **Artifacts** (`dependencies-server`, `-web`, `-mobile`) of each run.
+
+**New vulnerabilities reach us** through Dependabot alerts (Security tab), the daily scan on the default branch (checked in the Actions tab), and the next pull request, which stays blocked until the package is updated or the finding accepted.
+
+**Handling a finding**: update to a fixed version; otherwise add a row below and dismiss the Dependabot alert as **Risk is tolerable** with a link here.
+
+| Date | Package | Severity | Part | Why accepted | Compensating measure | Review |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-09 | `minimatch` via `@expo/fingerprint` | moderate | mobile | below threshold; the automatic fix downgrades Expo and breaks the app | Expo tooling only, not our code | next Expo update |
+
+## Reproduce a blocked contribution
+
+```bash
+git switch dev && git pull && git switch -c test/blocked-dependency
+npm install lodash@4.17.15 -w app/web
+git commit -am "test: add a vulnerable dependency to show the audit"
+git push -u origin test/blocked-dependency
+```
+
+Open a pull request to `dev`: **Web dependencies** fails naming `lodash`, and **Merge** is disabled. Close it and delete the branch. For the server, use `requests==2.25.0`.
+
+Recorded run: _add the link here_.

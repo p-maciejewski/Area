@@ -1,24 +1,53 @@
 # AREA
 
-Automation platform inspired by IFTTT and Zapier: connect your services (Google, GitHub, Discord, Spotify...) and create AREA (Action → REAction) and workflows that run automatically.
-The product is made of a REST application server, a web client and an Android mobile client, deployed with Docker Compose. EPITECH project.
+Automation platform inspired by IFTTT and Zapier: when an **Action** is detected in a service (an issue is opened), **REActions** run on their own (comment, label, message). EPITECH project.
 
-> Status: Plan milestone. The product itself is built from the MVP milestone; setup and API instructions will be added here as soon as the first version runs.
+## Run with Docker
 
-## Documentation
+```bash
+cp .env.example .env        # replace the placeholders
+docker compose up --build
+docker compose exec server python manage.py createsuperuser   # optional
+```
 
-| Document | Content |
+| What | Address |
 | --- | --- |
-| [Front-end technology selection](docs/tech/front.md) | web and mobile clients: options compared, criteria, scores, choice |
-| [Back-end technology selection](docs/tech/back.md) | application server and background hooks |
-| [Persistence technology selection](docs/tech/db.md) | database and data model sketch |
-| [Additional features](docs/features/additional-features.md) | selected features, learning rationale, owners, acceptance criteria |
-| [Architecture questions](docs/architecture/architecture-questions.md) | the technical question investigated by each member |
-| [Project management](docs/management/management.md) | method, GitHub Project, Git workflow, hooks, Bruno, Obsidian |
-| [Task breakdown](docs/management/task-breakdown.md) | tasks of the MVP and Final milestones, with owners, weeks and dependencies |
-| [Proofs of concept](poc/README.md) | the two stacks built to compare the technologies, and their [results](poc/RESULTS.md) |
-| [Contributing](.github/CONTRIBUTING.md) | setup, branches, commits, hooks, secrets, API testing, pull requests |
+| Web client | http://localhost:4000 |
+| API documentation (Swagger) | http://localhost:8000/api/docs |
+| Administration | http://localhost:8000/admin/ |
+| Android APK | http://localhost:4000/client.apk |
+
+The first APK build takes 10 to 30 minutes. Skip it with `--scale mobile=0`. Install it with `adb install -r client.apk`.
+
+## Run for development
+
+Setup in [CONTRIBUTING.md](.github/CONTRIBUTING.md), then `npm run dev` (server and web) and `npm run mobile`.
+
+## API
+
+Described with OpenAPI at `/api/docs`. Endpoints, authentication and workflows: [server README](app/server/README.md).
+
+## Structure
+
+| Folder | Content |
+| --- | --- |
+| [app/server](app/server) | Django, Celery, PostgreSQL, Redis |
+| [app/web](app/web) | React, Vite, Tailwind CSS |
+| [app/mobile](app/mobile) | React Native, Expo |
+| [app/shared](app/shared) | TypeScript code shared by both clients |
+| [docs](docs) | architecture, ADRs, technology choices, plan, features |
+
+## Contributing
+
+[CONTRIBUTING.md](.github/CONTRIBUTING.md) (setup, Git rules), [HOWTOCONTRIBUTE.md](.github/HOWTOCONTRIBUTE.md) (add a service or a node), [SECURITY.md](.github/SECURITY.md).
 
 ## Team
 
-PA, Pierre, Tristan, Florian.
+| Member | Role |
+| --- | --- |
+| PA | workflow engine, server core |
+| Pierre | authentication, services, hooks, infrastructure |
+| Tristan | web client, builder |
+| Florian | mobile client |
+
+[MIT](LICENSE)

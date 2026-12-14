@@ -1,0 +1,21 @@
+name: Main source branch
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+jobs:
+  check-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only allow dev to be merged into main
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          # The "edited" event also covers a change of the PR base branch
+          if [ "$HEAD_REF" != "dev" ]; then
+            echo "::error::Only 'dev' can be merged into 'main' (got '$HEAD_REF')."
+            exit 1
+          fi
+          echo "Source branch is dev, OK."

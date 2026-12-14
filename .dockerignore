@@ -1,0 +1,9 @@
+.git/
+.env
+**/node_modules/
+**/dist/
+app/server/
+app/mobile/*
+!app/mobile/package.json
+docs/
+poc/

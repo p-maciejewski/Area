@@ -1,0 +1,111 @@
+# AREA server
+
+Django + DRF server, Celery worker and beat, PostgreSQL and Redis. Run commands from the repository root, with a database and a root `.env` ([CONTRIBUTING.md](../../.github/CONTRIBUTING.md#setup)).
+
+| Command | What it does |
+| --- | --- |
+| `npm run server:install` | creates `.venv`, installs `requirements.txt` |
+| `npm run server:migrations` / `server:migrate` | create / apply migrations |
+| `npm run server:superuser` | creates an administrator |
+| `npm run server` | starts on http://localhost:8000 |
+| `npm run server:test` / `server:lint` | tests / ruff |
+
+Worker and beat by hand: `.venv/bin/celery -A config worker` and `.venv/bin/celery -A config beat`, from `app/server`. With Docker, migrations run at startup.
+
+Addresses: `/admin` (staff only), `/api/docs` (Swagger), `/api/schema` (OpenAPI).
+
+## API
+
+`Authorization: Bearer <token>` on every endpoint except the public ones. Errors: `{"detail": "..."}` or `{"<field>": ["..."]}`.
+
+| Method | Path | Public | What it does |
+| --- | --- | --- | --- |
+| POST | `/api/auth/register`, `/api/auth/login` | yes | returns `{token, user}` |
+| POST | `/api/auth/logout` | | revokes the token |
+| GET | `/api/auth/me` | | the logged-in user |
+| POST | `/api/auth/delete` | | deletes the account; confirms with `{"password"}`, or `{"email"}` for accounts without a password |
+| GET | `/api/auth/oauth/<provider>/authorize` | yes | starts a Google or GitHub login |
+| POST | `/api/auth/oauth/<provider>/callback` | yes | ends it with `{code, state}`, returns `{token, user}` |
+| GET | `/api/subscriptions` | | the user's subscriptions |
+| GET | `/api/subscriptions/<service>/authorize` | | starts a subscription |
+| POST | `/api/subscriptions/<service>/callback` | | ends it with `{code, state}` |
+| DELETE | `/api/subscriptions/<service>` | | revokes and deletes |
+| GET | `/about.json` | yes | services, Actions, REActions and parameters |
+| GET | `/api/node-types` | | every node type, for the builder |
+| GET, POST | `/api/workflows` | | list, create |
+| GET, PUT, PATCH, DELETE | `/api/workflows/<id>` | | read, replace, change `name` / `enabled`, delete |
+| GET | `/api/workflows/<id>/executions` | | 50 latest runs with their steps |
+
+Login, account linking and token handling: [authentication.md](../../docs/architecture/authentication.md).
+
+## Provider setup
+
+- **Google**: an OAuth client "Web application" in [Google Cloud](https://console.cloud.google.com/auth/clients), redirect URIs `http://localhost:4000/auth/callback/google` and `/services/callback/google`; enable the Gmail API, add the `gmail.readonly` and `gmail.send` scopes, and the testers while in "Testing".
+- **GitHub**: an [OAuth App](https://github.com/settings/developers) with callback `http://localhost:4000` (covers login and subscription). Scope `repo`.
+
+Client ids and secrets go in `.env`; a provider without a client id is disabled. Bruno requests to try both flows: `api/Area/auth` and `api/Area/subscriptions`.
+
+## Workflows
+
+One trigger, reactions, at most one condition splitting the chain into two branches that never merge. Nodes and links are rows (no maximum of reactions); links name their nodes; a save replaces them all. `{{ node.key }}` in a parameter reads a value published by an earlier node.
+
+```json
+{"name": "Triage", "enabled": true,
+ "nodes": [
+   {"name": "trigger", "service": "github", "action": "issue_opened", "parameters": {"repository": "owner/name"}},
+   {"name": "is_bug", "service": "condition", "action": "compare",
+    "parameters": {"value": "{{ trigger.title }}", "operator": "contains", "expected": "bug"}},
+   {"name": "label", "service": "github", "action": "add_label",
+    "parameters": {"repository": "owner/name", "issue": "{{ trigger.number }}", "label": "bug"}},
+   {"name": "answer", "service": "github", "action": "comment_issue",
+    "parameters": {"repository": "owner/name", "issue": "{{ trigger.number }}", "text": "Thanks, we will read it soon."}}],
+ "edges": [
+   {"source": "trigger", "target": "is_bug"},
+   {"source": "is_bug", "target": "label", "branch": "true"},
+   {"source": "is_bug", "target": "answer", "branch": "false"}]}
+```
+
+**Checked at save** (refused with `non_field_errors`): exactly one trigger, at least one reaction, at most one condition with both branches, no merge, every node linked to the trigger; parameters known and valid; every reference points to an earlier node on the same branch and a key it publishes.
+
+**Execution rules** (`workflows/engine.py`, [ADR 0004](../../docs/adr/0004-workflow-failure-and-delivery.md)):
+
+| Rule | Behaviour |
+| --- | --- |
+| Order | along the links; after the condition, only the matching branch |
+| Substitution | text only, never evaluated; non-text values in JSON spelling |
+| Missing value | empty text, listed in the step's `inputs.missing` |
+| Failure | the first failing node stops the run; nothing is undone |
+| History | one step per node run, saved as soon as it ends |
+| Once per event | the event is recorded before the run: at most one run, even with two workers |
+
+**Hooks** (`workflows/tasks.py`): every `HOOK_INTERVAL_SECONDS`, beat queues a check of each enabled workflow; the worker polls its trigger, saves the state, and queues one run per new event. A workflow is never polled twice at once; a failing service keeps its state for the next tick; queued events survive a worker restart; editing or re-enabling a workflow resets its trigger. Keep a single beat. Logs: `docker compose logs -f beat worker`.
+
+## Node types
+
+| Node type | Kind | Parameters | Publishes |
+| --- | --- | --- | --- |
+| `timer.every` | trigger | `minutes` | `date`, `time` (UTC) |
+| `condition.compare` | condition | `value`, `operator` (`equals`, `not_equals`, `contains`, `not_contains`, `greater_than`, `less_than`), `expected` | `result` |
+| `github.issue_opened` | trigger | `repository` | `number`, `title`, `body`, `author`, `url` |
+| `github.comment_issue` | reaction | `repository`, `issue`, `text` | `url` |
+| `github.add_label` | reaction | `repository`, `issue`, `label` | `labels` |
+
+Text comparisons ignore case. A trigger's first check only remembers what exists. `about.json` is generated from this registry (its `version` rises when a field is renamed or removed). New node type: [HOWTOCONTRIBUTE.md](../../.github/HOWTOCONTRIBUTE.md).
+
+## Configuration
+
+| Variable | Default | Role |
+| --- | --- | --- |
+| `DJANGO_SECRET_KEY` | required | secret key, also derives the token encryption key |
+| `DJANGO_DEBUG` | `False` | development only |
+| `POSTGRES_DB`, `_USER`, `_PASSWORD`, `_HOST`, `_PORT` | `area_db`, `area_user`, empty, `localhost`, `5432` | database |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | accepted host names |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:4000` | web origins |
+| `CELERY_BROKER_URL` | `redis://localhost:6379/0` | broker |
+| `HOOK_INTERVAL_SECONDS` | `60` | seconds between two trigger checks |
+| `OAUTH_GOOGLE_*`, `OAUTH_GITHUB_*` | empty | client id and secret; empty disables the provider |
+| `OAUTH_ALLOWED_REDIRECT_URIS` | the local login and subscription pages | client pages allowed to receive a code |
+
+## Tests
+
+`npm run server:test`. External services are mocked: no account or network needed. Coverage: accounts (model, API, OAuth flow, one test per attack on the Google `id_token`), services (encrypted tokens, subscription flow, refresh, revocation, GitHub nodes), workflows (models, registry, catalogue, API, validation, engine, hooks).

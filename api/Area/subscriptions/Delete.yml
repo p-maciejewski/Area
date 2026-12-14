@@ -1,0 +1,19 @@
+info:
+  name: Delete
+  type: http
+  seq: 4
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/subscriptions/{{service}}"
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("subscription is revoked and deleted", function () {
+          expect(res.status).to.equal(204);
+        });

@@ -1,0 +1,5 @@
+{
+  "venvPath": "app/server",
+  "venv": ".venv",
+  "extraPaths": ["app/server"]
+}

@@ -1,0 +1,58 @@
+name: Web
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Detect web changes
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The pull request merge commit and its parents
+          fetch-depth: 2
+      - id: diff
+        run: |
+          # Always run on a push. On a pull request, compare with the target branch.
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] &&
+             git diff --quiet HEAD^1 HEAD -- \
+               app/web \
+               app/shared \
+               package.json \
+               package-lock.json \
+               .github/workflows/web.yml
+          then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  checks:
+    name: Web checks
+    needs: changes
+    # A skipped job counts as a success for the required checks
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint -w app/web
+      - name: Check the shared types
+        run: npx tsc -p app/shared
+      # Runs tsc, then the Vite build
+      - name: Check the types and build
+        run: npm run build -w app/web
