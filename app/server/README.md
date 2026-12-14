@@ -63,6 +63,8 @@ app/server/
 │   ├── models.py      ServiceSubscription (one per user and service)
 │   ├── fields.py      EncryptedTextField: tokens encrypted before reaching the database
 │   ├── oauth.py       subscription flow, token refresh and revocation
+│   ├── api.py         requests to a service API with the user's tokens
+│   ├── nodes/         Actions and REActions, one module per service
 │   ├── views.py       API endpoints
 │   └── test*.py       tests
 └── workflows/         workflows and their engine
@@ -92,7 +94,7 @@ Every endpoint needs the header `Authorization: Bearer <token>`, unless it is ma
 | GET | `/api/subscriptions/<service>/authorize` | | starts a subscription, returns `{authorization_url, state}` |
 | POST | `/api/subscriptions/<service>/callback` | | ends the subscription with `{code, state}`, returns the subscription |
 | DELETE | `/api/subscriptions/<service>` | | revokes the tokens and deletes the subscription |
-| GET | `/about.json` | yes | services with their Actions and REActions, in the format of the subject |
+| GET | `/about.json` | yes | services with their Actions and REActions and their parameters (see "Catalogue") |
 | GET | `/api/node-types` | | every node type: kind, description, parameters, published keys |
 | GET, POST | `/api/workflows` | | lists or creates the user's workflows |
 | GET, PUT, PATCH, DELETE | `/api/workflows/<id>` | | reads, replaces, changes (`name`, `enabled`) or deletes a workflow |
@@ -223,21 +225,29 @@ The Bruno folder `subscriptions` in `api/Area`, with the `service` variable set 
 
 A workflow is a trigger (an Action), followed by reactions (REActions), with at most one condition that splits the chain in two branches. Each node is an instance of a node type from the registry.
 
+Example, the MVP demonstration: when an issue is opened, a bug gets a label and an answer, any other issue an answer.
+
 ```json
 {
-  "name": "Noon shout",
+  "name": "Triage new issues",
   "enabled": true,
   "nodes": [
-    {"name": "trigger", "service": "timer", "action": "every", "parameters": {"minutes": "5"}},
-    {"name": "check", "service": "condition", "action": "compare",
-     "parameters": {"value": "{{ trigger.time }}", "operator": "contains", "expected": "12:"}},
-    {"name": "noon", "service": "github", "action": "...", "parameters": {"...": "It is {{ trigger.time }}"}},
-    {"name": "other", "service": "github", "action": "...", "parameters": {"...": "..."}}
+    {"name": "trigger", "service": "github", "action": "issue_opened", "parameters": {"repository": "owner/name"}},
+    {"name": "is_bug", "service": "condition", "action": "compare",
+     "parameters": {"value": "{{ trigger.title }}", "operator": "contains", "expected": "bug"}},
+    {"name": "label", "service": "github", "action": "add_label",
+     "parameters": {"repository": "owner/name", "issue": "{{ trigger.number }}", "label": "bug"}},
+    {"name": "answer_bug", "service": "github", "action": "comment_issue",
+     "parameters": {"repository": "owner/name", "issue": "{{ trigger.number }}",
+                    "text": "Thanks @{{ trigger.author }}, the bug is now labelled ({{ label.labels }})."}},
+    {"name": "answer_other", "service": "github", "action": "comment_issue",
+     "parameters": {"repository": "owner/name", "issue": "{{ trigger.number }}", "text": "Thanks, we will read it soon."}}
   ],
   "edges": [
-    {"source": "trigger", "target": "check"},
-    {"source": "check", "target": "noon", "branch": "true"},
-    {"source": "check", "target": "other", "branch": "false"}
+    {"source": "trigger", "target": "is_bug"},
+    {"source": "is_bug", "target": "label", "branch": "true"},
+    {"source": "label", "target": "answer_bug"},
+    {"source": "is_bug", "target": "answer_other", "branch": "false"}
   ]
 }
 ```
@@ -252,7 +262,7 @@ A workflow is a trigger (an Action), followed by reactions (REActions), with at 
 A workflow that is stored can always run. Every save is refused with a message for each problem (`{"non_field_errors": [...]}`) when:
 
 - **structure**: there is not exactly one trigger, no reaction, more than one condition; a node leads to the trigger; a node has two next nodes; a branch is set on a link that does not leave a condition; the condition lacks a node on its `true` or `false` branch; two branches merge; a node is not linked to the trigger;
-- **parameters**: one is missing or unknown, or its value is refused by the node type (timer minutes, condition operator);
+- **parameters**: one is missing or unknown, or its value is refused by the node type (timer minutes, condition operator, GitHub repository or issue number);
 - **references**: `{{ node.key }}` names a node that does not run before (unknown, later, or on the other branch), or a key that node does not publish.
 
 Anything else between `{{ }}` stays plain text.
@@ -272,44 +282,62 @@ Anything else between `{{ }}` stays plain text.
 
 Hooks call `handle_event` with the events returned by the `poll` of the trigger node type.
 
-### Add a node type
+### Node types
 
-In the `nodes.py` of any app (it is loaded at startup):
-
-```python
-from workflows.registry import NodeType, register
-
-
-@register
-class IssueOpened(NodeType):
-    service = "github"
-    action = "issue_opened"
-    kind = "trigger"            # trigger, reaction or condition
-    description = "An issue is opened in a repository."
-    parameters = {"repository": "owner/name of the repository"}
-    publishes = {"title": "Title of the issue", "url": "Address of the issue"}
-    needs_subscription = True
-
-    def check(self, parameters):
-        # Errors on values known at save time; values with references are left out
-        return []
-
-    def poll(self, parameters, state, user):
-        # Trigger: return (events, new state); an event is {"id": "...", "data": {...}}
-        ...
-
-    # A reaction or condition implements run(self, parameters, user) instead,
-    # and returns the published values ({"result": bool} for a condition)
-```
-
-It then appears in `about.json`, in `/api/node-types` and in the builder of the clients. Two node types with the same service and action, or an unknown kind, stop the server at startup.
-
-| Built-in node | Kind | Parameters | Publishes |
+| Node type | Kind | Parameters | Publishes |
 | --- | --- | --- | --- |
 | `timer.every` | trigger | `minutes` | `date`, `time` (UTC) |
 | `condition.compare` | condition | `value`, `operator` (`equals`, `not_equals`, `contains`, `not_contains`, `greater_than`, `less_than`), `expected` | `result` |
+| `github.issue_opened` | trigger | `repository` | `number`, `title`, `body`, `author`, `url` |
+| `github.comment_issue` | reaction | `repository`, `issue`, `text` | `url` |
+| `github.add_label` | reaction | `repository`, `issue`, `label` | `labels` |
 
-Text comparisons ignore case; `greater_than` and `less_than` compare numbers.
+Text comparisons ignore case; `greater_than` and `less_than` compare numbers. The GitHub nodes need a GitHub subscription; their first check only remembers the newest issue, so the issues that already exist never start the workflow.
+
+To add a node type, follow [HOWTOCONTRIBUTE.md](../../.github/HOWTOCONTRIBUTE.md). Two node types with the same service and action, or an unknown kind, stop the server at startup.
+
+### Catalogue
+
+`GET /about.json` (public) lists what the server offers, generated from the registry:
+
+```json
+{
+  "version": 1,
+  "client": {"host": "10.0.0.7"},
+  "server": {
+    "current_time": 1781400000,
+    "services": [
+      {"name": "github",
+       "actions": [{"name": "issue_opened", "description": "...", "parameters": {"repository": "..."}}],
+       "reactions": [{"name": "comment_issue", "description": "...", "parameters": {"...": "..."}}]}
+    ]
+  }
+}
+```
+
+- `version` is raised when a field is renamed or removed; a new field keeps it.
+- Conditions belong to the engine and are not listed. `/api/node-types` (logged in) gives every node type with its kind, published keys and whether it needs a subscription: the builder uses it.
+
+### Run a workflow by hand
+
+Until the hooks run them (M14), a trigger can be checked from `python manage.py shell`:
+
+```python
+from workflows.engine import handle_event
+from workflows.models import Workflow
+from workflows.registry import get_node_type
+
+workflow = Workflow.objects.get(pk=1)
+trigger = workflow.nodes.get(kind="trigger")
+node_type = get_node_type(trigger.service, trigger.action)
+events, state = node_type.poll(trigger.parameters, {}, workflow.owner)  # remembers what exists
+# open an issue on GitHub, then:
+events, state = node_type.poll(trigger.parameters, state, workflow.owner)
+for event in events:
+    print(handle_event(workflow, event["id"], event["data"]).status)
+```
+
+The steps are then in `GET /api/workflows/1/executions`.
 
 ## Configuration
 
@@ -342,9 +370,10 @@ npm run server:test
 | `accounts/test_oidc.py` | one test per attack on the Google id_token: forged signature, unsigned token, other audience, other issuer, expired token, wrong nonce |
 | `services/tests.py` | tokens encrypted at rest, key rotation, one subscription per service, admin never shows the tokens |
 | `services/test_oauth.py` | subscription flow (state bound to the user, scopes, PKCE), token refresh, list, revocation on unsubscribe |
+| `services/test_github.py` | GitHub nodes: new issues only, pull requests left out, a reference cannot reach another API path, error messages; the MVP workflow saved and run |
 | `workflows/tests.py` | models: no maximum of reactions, unique names, branches never merge, an event processed once, history kept |
 | `workflows/test_registry.py` | registry, timer and condition nodes |
-| `workflows/test_catalogue.py` | `about.json` format and `/api/node-types` |
+| `workflows/test_catalogue.py` | `about.json` format and version, `/api/node-types` |
 | `workflows/test_api.py` | workflow API: create, read, replace, enable, delete, only one's own workflows |
 | `workflows/test_validation.py` | one test per invalid structure, parameter and reference |
 | `workflows/test_engine.py` | order, condition branches, substitution as text only, missing values, failure, history, once per event |
