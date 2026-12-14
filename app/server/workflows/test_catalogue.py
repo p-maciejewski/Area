@@ -13,15 +13,20 @@ User = get_user_model()
 
 
 class CatalogueTests(APITestCase):
-    def test_about_json_follows_the_subject_format(self):
+    def test_about_json_lists_actions_and_reactions_with_their_parameters(self):
         response = self.client.get("/about.json", REMOTE_ADDR="10.0.0.7")
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["version"], 1)
         self.assertEqual(response.data["client"], {"host": "10.0.0.7"})
         self.assertAlmostEqual(response.data["server"]["current_time"], time.time(), delta=5)
         services = {service["name"]: service for service in response.data["server"]["services"]}
         self.assertEqual(
             services["timer"]["actions"],
-            [{"name": "every", "description": NODE_TYPES[("timer", "every")].description}],
+            [{
+                "name": "every",
+                "description": NODE_TYPES[("timer", "every")].description,
+                "parameters": NODE_TYPES[("timer", "every")].parameters,
+            }],
         )
         self.assertEqual([node["name"] for node in services["github"]["reactions"]], ["add_label", "comment_issue"])
         # The condition is part of the engine, not an Action or a REAction

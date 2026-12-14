@@ -18,6 +18,8 @@ from .serializers import (
     WorkflowSerializer,
 )
 
+# Version of the about.json format: raise it when a field is renamed or removed
+ABOUT_VERSION = 1
 # Where each kind of node appears in about.json. Conditions belong to the engine: not listed.
 ABOUT_SECTIONS = {"trigger": "actions", "reaction": "reactions"}
 
@@ -39,8 +41,13 @@ class AboutView(APIView):
                 service = services.setdefault(
                     node_type.service, {"name": node_type.service, "actions": [], "reactions": []}
                 )
-                service[section].append({"name": node_type.action, "description": node_type.description})
+                service[section].append({
+                    "name": node_type.action,
+                    "description": node_type.description,
+                    "parameters": node_type.parameters,
+                })
         return Response({
+            "version": ABOUT_VERSION,
             "client": {"host": request.META.get("REMOTE_ADDR", "")},
             "server": {"current_time": int(time.time()), "services": list(services.values())},
         })

@@ -16,10 +16,11 @@ class NodeTypeSerializer(serializers.Serializer):
     needs_subscription = serializers.BooleanField()
 
 
-# about.json, in the format required by the subject
+# about.json: generated from the registry, described in the README
 class AboutNodeSerializer(serializers.Serializer):
     name = serializers.CharField()
     description = serializers.CharField()
+    parameters = serializers.DictField(child=serializers.CharField(), help_text="Name -> description")
 
 
 class AboutServiceSerializer(serializers.Serializer):
@@ -38,6 +39,7 @@ class AboutClientSerializer(serializers.Serializer):
 
 
 class AboutSerializer(serializers.Serializer):
+    version = serializers.IntegerField(help_text="Raised when a field is renamed or removed; a new field keeps it")
     client = AboutClientSerializer()
     server = AboutServerSerializer()
 
