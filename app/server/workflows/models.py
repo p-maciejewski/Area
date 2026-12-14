@@ -1,6 +1,9 @@
 from django.conf import settings
 from django.db import models
 
+# A node name, as written in {{ name.key }} references
+NAME_PATTERN = r"[A-Za-z_][A-Za-z0-9_]*"
+
 
 class Workflow(models.Model):
     """A trigger followed by reactions, with at most one condition that splits the chain in two."""
@@ -16,6 +19,10 @@ class Workflow(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def edges(self):
+        return Edge.objects.filter(source__workflow=self).select_related("source", "target")
 
 
 class Node(models.Model):
