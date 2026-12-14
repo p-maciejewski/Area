@@ -58,6 +58,19 @@ export interface WorkflowInput {
   edges: WorkflowEdge[]
 }
 
+export interface ServiceSubscription {
+  service: string
+  scope: string
+  expires_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface OAuthAuthorization {
+  authorization_url: string
+  state: string
+}
+
 export class ApiError extends Error {
   public readonly status: number
 
@@ -147,5 +160,23 @@ export function createApiClient(baseUrl: string) {
       request<Workflow>(`/api/workflows/${id}`, { method: 'PATCH', body: patch, token }),
     deleteWorkflow: (token: string, id: number) =>
       request<void>(`/api/workflows/${id}`, { method: 'DELETE', token }),
+    listSubscriptions: (token: string) =>
+      request<ServiceSubscription[]>('/api/subscriptions', { token }),
+    authorizeService: (token: string, service: string, redirectUri: string) =>
+      request<OAuthAuthorization>(
+        `/api/subscriptions/${encodeURIComponent(service)}/authorize?${new URLSearchParams({ redirect_uri: redirectUri })}`,
+        { token },
+      ),
+    completeServiceAuthorization: (token: string, service: string, code: string, state: string) =>
+      request<ServiceSubscription>(`/api/subscriptions/${encodeURIComponent(service)}/callback`, {
+        method: 'POST',
+        body: { code, state },
+        token,
+      }),
+    disconnectService: (token: string, service: string) =>
+      request<void>(`/api/subscriptions/${encodeURIComponent(service)}`, {
+        method: 'DELETE',
+        token,
+      }),
   }
 }

@@ -1,11 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { NodeType, User, Workflow, WorkflowInput } from '@area/shared'
+import type { NodeType, ServiceSubscription, User, Workflow, WorkflowInput } from '@area/shared'
 import { api, TOKEN_KEY } from '../../api'
 
 const panelClass = 'rounded-md border border-[#3f4147] bg-[#2b2d31] p-5'
 const inputClass =
   'w-full rounded border border-[#3f4147] bg-[#1e1f22] px-3 py-2 text-sm text-[#dbdee1] outline-none focus:border-[#00a8fc]'
+const services = [
+  { id: 'github', name: 'GitHub', permissions: 'Accès aux dépôts (issues et commentaires).' },
+  { id: 'google', name: 'Google', permissions: 'Accès à Gmail (lecture et envoi de messages).' },
+] as const
+const pendingStateKey = (service: string) => `area-service-oauth-state:${service}`
 
 function nodeTypeKey(nodeType: NodeType) {
   return `${nodeType.service}.${nodeType.action}`
@@ -47,10 +52,18 @@ function WorkflowDashboard() {
   const [token] = useState(() => sessionStorage.getItem(TOKEN_KEY))
   const [user, setUser] = useState<User | null>(null)
   const [workflows, setWorkflows] = useState<Workflow[]>([])
+  const [subscriptions, setSubscriptions] = useState<ServiceSubscription[]>([])
   const [nodeTypes, setNodeTypes] = useState<NodeType[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState(() => {
+    const message = sessionStorage.getItem('area-service-notice')
+    sessionStorage.removeItem('area-service-notice')
+    return message
+  })
+  const [connectingService, setConnectingService] = useState<string | null>(null)
+  const [disconnectingService, setDisconnectingService] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [triggerKey, setTriggerKey] = useState('')
   const [conditionKey, setConditionKey] = useState('')
@@ -66,12 +79,18 @@ function WorkflowDashboard() {
     }
 
     let active = true
-    Promise.all([api.getMe(token), api.listWorkflows(token), api.listNodeTypes(token)])
-      .then(([currentUser, currentWorkflows, availableNodeTypes]) => {
+    Promise.all([
+      api.getMe(token),
+      api.listWorkflows(token),
+      api.listNodeTypes(token),
+      api.listSubscriptions(token),
+    ])
+      .then(([currentUser, currentWorkflows, availableNodeTypes, currentSubscriptions]) => {
         if (!active) return
         setUser(currentUser)
         setWorkflows(currentWorkflows)
         setNodeTypes(availableNodeTypes)
+        setSubscriptions(currentSubscriptions)
         const trigger = availableNodeTypes.find((nodeType) => nodeType.kind === 'trigger')
         const condition = availableNodeTypes.find((nodeType) => nodeType.kind === 'condition')
         const reaction = availableNodeTypes.find((nodeType) => nodeType.kind === 'reaction')
@@ -256,6 +275,36 @@ function WorkflowDashboard() {
     }
   }
 
+  async function connectService(service: string) {
+    if (!token) return
+    setError(null)
+    setNotice(null)
+    setConnectingService(service)
+    try {
+      const redirectUri = `${window.location.origin}/services/callback/${encodeURIComponent(service)}`
+      const authorization = await api.authorizeService(token, service, redirectUri)
+      sessionStorage.setItem(pendingStateKey(service), authorization.state)
+      window.location.assign(authorization.authorization_url)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : `Impossible de connecter ${service}.`)
+      setConnectingService(null)
+    }
+  }
+
+  async function disconnectService(service: string) {
+    if (!token) return
+    setError(null)
+    setDisconnectingService(service)
+    try {
+      await api.disconnectService(token, service)
+      setSubscriptions((current) => current.filter((subscription) => subscription.service !== service))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : `Impossible de déconnecter ${service}.`)
+    } finally {
+      setDisconnectingService(null)
+    }
+  }
+
   const selectedTrigger = getNodeType(triggerKey)
   const selectedCondition = getNodeType(conditionKey)
   const selectedReaction = getNodeType(reactionKey)
@@ -287,6 +336,11 @@ function WorkflowDashboard() {
         {error && (
           <p role="alert" className="rounded border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
             {error}
+          </p>
+        )}
+        {notice && (
+          <p role="status" className="rounded border border-[#23a559]/40 bg-[#23a559]/10 px-4 py-3 text-sm text-[#b8f1cc]">
+            {notice}
           </p>
         )}
 
@@ -389,6 +443,60 @@ function WorkflowDashboard() {
                 </button>
               </form>
             )}
+
+            <section className="space-y-4">
+              <div>
+                <h2 className="text-lg font-semibold text-[#f2f3f5]">Mes services connectés</h2>
+                <p className="mt-1 text-sm text-[#949ba4]">
+                  Autorise AREA à utiliser tes comptes pour les actions des workflows. Les jetons restent côté serveur.
+                </p>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                {services.map((service) => {
+                  const subscription = subscriptions.find((item) => item.service === service.id)
+                  const busy = connectingService === service.id || disconnectingService === service.id
+                  return (
+                    <article key={service.id} className={`${panelClass} flex flex-wrap items-center gap-4`}>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-medium text-[#f2f3f5]">{service.name}</h3>
+                        <p className="mt-1 text-xs text-[#949ba4]">{service.permissions}</p>
+                        <p className={`mt-2 text-xs ${subscription ? 'text-[#6ee7a1]' : 'text-[#949ba4]'}`}>
+                          {subscription ? 'Connecté' : 'Non connecté'}
+                        </p>
+                        {subscription?.scope && (
+                          <p className="mt-1 break-words text-xs text-[#777a83]">
+                            Autorisations : {subscription.scope}
+                          </p>
+                        )}
+                      </div>
+                      {subscription ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => disconnectService(service.id)}
+                          className="rounded border border-red-500/40 px-3 py-2 text-sm text-red-200 hover:bg-red-500/10 disabled:opacity-60"
+                        >
+                          {disconnectingService === service.id ? 'Déconnexion…' : 'Déconnecter'}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => connectService(service.id)}
+                          className="rounded bg-[#5865f2] px-3 py-2 text-sm font-medium text-white hover:bg-[#4752c4] disabled:opacity-60"
+                        >
+                          {connectingService === service.id ? 'Connexion…' : `Connecter ${service.name}`}
+                        </button>
+                      )}
+                    </article>
+                  )
+                })}
+              </div>
+              <p className="text-xs text-[#777a83]">
+                La disponibilité dépend de la configuration OAuth du serveur. Si un service n’est pas activé côté serveur,
+                son API indiquera qu’il n’est pas disponible.
+              </p>
+            </section>
 
             <section className="space-y-4">
               <div>

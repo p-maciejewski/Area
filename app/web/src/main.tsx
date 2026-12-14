@@ -7,6 +7,7 @@ import EntryPage from './Pages/Entry/EntryPage.tsx'
 import Login from './Pages/Entry/Login.tsx'
 import Register from './Pages/Entry/Register.tsx'
 import Home from './Pages/Home/WorkflowDashboard.tsx'
+import ServiceCallback from './Pages/Services/ServiceCallback.tsx'
 
 const router = createBrowserRouter([
     {
@@ -16,6 +17,7 @@ const router = createBrowserRouter([
             { path: '/login', element: <Login /> },
             { path: '/register', element: <Register /> },
             { path: '/home', element: <Home /> },
+            { path: '/services/callback/:service', element: <ServiceCallback /> },
         ],
     },
 ])
