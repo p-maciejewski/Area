@@ -15,15 +15,27 @@ docker compose up --build
 | --- | --- |
 | Web client | http://localhost:4000 |
 | Server administration | http://localhost:8000/admin/ |
+| Android APK | http://localhost:4000/client.apk |
 
 Create an administrator while the stack runs:
 
 ```bash
 docker compose exec server python manage.py createsuperuser
 ```
+Stop with `docker compose down`.
 
-Stop with `docker compose down`. The Android APK is not built by Docker yet.
+### Android APK
 
+The `mobile` service builds the APK with `expo prebuild` and Gradle, copies it to a shared volume, then stops. Once the stack is up, nginx serves it at http://localhost:4000/client.apk. The first build is long (10 to 30 minutes) because it downloads the Android SDK and Gradle; later builds reuse the Docker cache.
+
+Install it on a running emulator:
+
+```bash
+curl -fO http://localhost:4000/client.apk
+adb install -r client.apk
+```
+
+Or open http://10.0.2.2:4000/client.apk from the emulator's browser. To start the stack without building the APK: `docker compose up --build --scale mobile=0`.
 ## Run for development
 
 The setup is explained in [CONTRIBUTING.md](.github/CONTRIBUTING.md). Then:
