@@ -54,8 +54,28 @@ export interface Workflow {
 
 export interface WorkflowInput {
   name: string
+  enabled: boolean
   nodes: WorkflowNodeInput[]
   edges: WorkflowEdge[]
+}
+
+export interface ExecutionStep {
+  position: number
+  node_name: string
+  status: string
+  inputs: Record<string, unknown>
+  outputs: Record<string, unknown>
+  error: string | null
+  started_at: string | null
+  finished_at: string | null
+}
+
+export interface WorkflowExecution {
+  id: number
+  status: string
+  started_at: string | null
+  finished_at: string | null
+  steps: ExecutionStep[]
 }
 
 export interface ServiceSubscription {
@@ -90,6 +110,9 @@ function errorMessage(data: unknown, status: number): string {
   if (data && typeof data === 'object') {
     const record = data as Record<string, unknown>
     if (typeof record.detail === 'string') return record.detail
+    const nonFieldErrors = record.non_field_errors
+    if (typeof nonFieldErrors === 'string') return nonFieldErrors
+    if (Array.isArray(nonFieldErrors)) return nonFieldErrors.map(String).join('\n')
     return Object.entries(record)
       .map(([field, value]) => {
         const messages = Array.isArray(value) ? value.map(String).join(' ') : String(value)
@@ -163,6 +186,8 @@ export function createApiClient(baseUrl: string) {
     getMe: (token: string) => request<User>('/api/auth/me', { token }),
     listNodeTypes: (token: string) => request<NodeType[]>('/api/node-types', { token }),
     listWorkflows: (token: string) => request<Workflow[]>('/api/workflows', { token }),
+    listWorkflowExecutions: (token: string, id: number) =>
+      request<WorkflowExecution[]>(`/api/workflows/${id}/executions`, { token }),
     createWorkflow: (token: string, workflow: WorkflowInput) =>
       request<Workflow>('/api/workflows', { method: 'POST', body: workflow, token }),
     updateWorkflow: (token: string, id: number, patch: { enabled: boolean }) =>

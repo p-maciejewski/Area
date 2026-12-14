@@ -1,4 +1,5 @@
 // API client for the AREA server. The base URL is user-configurable (see settings).
+import type { Workflow, WorkflowExecution } from '@area/shared';
 import * as SecureStore from 'expo-secure-store';
 
 // 10.0.2.2 is the host machine as seen from the Android emulator.
@@ -127,5 +128,25 @@ export function oauthCallback(provider: 'google' | 'github', code: string, state
   return request<AuthResponse>(`/api/auth/oauth/${provider}/callback`, {
     method: 'POST',
     body: JSON.stringify({ code, state }),
+  });
+}
+
+export function listWorkflows(token: string) {
+  return request<Workflow[]>('/api/workflows', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export function updateWorkflow(token: string, id: number, enabled: boolean) {
+  return request<Workflow>(`/api/workflows/${id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+export function listWorkflowExecutions(token: string, id: number) {
+  return request<WorkflowExecution[]>(`/api/workflows/${id}/executions`, {
+    headers: { Authorization: `Bearer ${token}` },
   });
 }
