@@ -3,7 +3,7 @@
 .env
 .env.*
 !.env.example
-
+edit.patch
 # Keys, certificates and Android signing keystores
 *.pem
 *.key

@@ -23,11 +23,12 @@ Run every command from the **root of the repository**. They need a PostgreSQL da
 | `npm run server:test` | runs the tests |
 | `npm run server:lint` | checks the code with ruff |
 
-To start a worker by hand, with Redis on `localhost:6379`:
+To start a worker and the beat by hand, with Redis on `localhost:6379`, in two terminals:
 
 ```bash
 cd app/server
 .venv/bin/celery -A config worker --loglevel=info
+.venv/bin/celery -A config beat --loglevel=info
 ```
 With Docker, the server applies the migrations when it starts:
 
@@ -73,6 +74,7 @@ app/server/
     ├── nodes.py       built-in nodes: timer.every, condition.compare
     ├── validation.py  checks run when a workflow is saved
     ├── engine.py      runs a workflow: execute, handle_event
+    ├── tasks.py       hooks: Celery tasks started by the beat
     ├── views.py       API endpoints and about.json
     └── test*.py       tests
 ```
@@ -280,7 +282,7 @@ Anything else between `{{ }}` stays plain text.
 | History | every node that ran gives a step with its inputs, outputs, status and error, saved as soon as it ends |
 | Once per event | `handle_event(workflow, event_id, data)` records the event before running: an event starts a workflow at most once, even with two workers. If the worker stops during the run, the event is not run again: repeating reactions that already ran (an email) is worse than missing the rest. |
 
-Hooks call `handle_event` with the events returned by the `poll` of the trigger node type.
+Hooks call `handle_event` with the events returned by the `poll` of the trigger node type, see [Hooks](#hooks).
 
 ### Node types
 
@@ -318,26 +320,28 @@ To add a node type, follow [HOWTOCONTRIBUTE.md](../../.github/HOWTOCONTRIBUTE.md
 - `version` is raised when a field is renamed or removed; a new field keeps it.
 - Conditions belong to the engine and are not listed. `/api/node-types` (logged in) gives every node type with its kind, published keys and whether it needs a subscription: the builder uses it.
 
-### Run a workflow by hand
+### Hooks
 
-Until the hooks run them (M14), a trigger can be checked from `python manage.py shell`:
+An enabled workflow starts on its own: nobody has to call the engine.
 
-```python
-from workflows.engine import handle_event
-from workflows.models import Workflow
-from workflows.registry import get_node_type
+| Step | Where | What it does |
+| --- | --- | --- |
+| 1 | `beat` container | sends `check_hooks` every `HOOK_INTERVAL_SECONDS` (60 by default) |
+| 2 | worker, `check_hooks` | queues one `check_workflow` per enabled workflow |
+| 3 | worker, `check_workflow` | calls `poll` on the trigger with the `HookState` of the workflow, saves the new state, queues one `run_event` per new event |
+| 4 | worker, `run_event` | calls `handle_event`, which runs the workflow once per event |
 
-workflow = Workflow.objects.get(pk=1)
-trigger = workflow.nodes.get(kind="trigger")
-node_type = get_node_type(trigger.service, trigger.action)
-events, state = node_type.poll(trigger.parameters, {}, workflow.owner)  # remembers what exists
-# open an issue on GitHub, then:
-events, state = node_type.poll(trigger.parameters, state, workflow.owner)
-for event in events:
-    print(handle_event(workflow, event["id"], event["data"]).status)
+- **One check at a time**: `check_workflow` marks the workflow as checked in a single query, and does nothing if it was checked less than half an interval ago. A tick delivered twice, or two workers, never poll the same workflow twice.
+- **A failing service**: the error is logged, the state is kept, and the same events are found again at the next tick. The other workflows are not delayed, since each one has its own task.
+- **Worker stopped**: the events already found wait in Redis until a worker takes them. `run_event` is acknowledged at the end only, so an event whose run was cut is delivered again; `handle_event` then refuses to run it a second time (see "Once per event"). A tick that no worker took within an interval is dropped: the next one checks the same triggers.
+- **Workflow edited**: replacing the nodes, or enabling the workflow again, deletes its `HookState`. The trigger starts over: a GitHub trigger only remembers the newest issue again, so the issues opened while the workflow was disabled never start it.
+- **A single beat**: two `beat` containers would send every tick twice. The check above protects the workflows, but keep one.
+
+The executions are in `GET /api/workflows/<id>/executions`. To watch the hooks:
+
+```bash
+docker compose logs -f beat worker
 ```
-
-The steps are then in `GET /api/workflows/1/executions`.
 
 ## Configuration
 
@@ -351,7 +355,7 @@ The steps are then in `GET /api/workflows/1/executions`.
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | accepted host names, separated by commas |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:4000` | web origins allowed to call the server |
 | `CELERY_BROKER_URL` | `redis://localhost:6379/0` | Celery broker |
-| `CELERY_BROKER_URL` | `redis://localhost:6379/0` | Celery broker |
+| `HOOK_INTERVAL_SECONDS` | `60` | seconds between two checks of the triggers of the enabled workflows |
 | `OAUTH_GOOGLE_CLIENT_ID`, `OAUTH_GOOGLE_CLIENT_SECRET` | empty | Google OAuth client, empty disables Google login and subscription |
 | `OAUTH_GITHUB_CLIENT_ID`, `OAUTH_GITHUB_CLIENT_SECRET` | empty | GitHub OAuth App, empty disables GitHub login and subscription |
 | `OAUTH_ALLOWED_REDIRECT_URIS` | the login pages `http://localhost:4000/auth/callback/<provider>` and the subscription pages `http://localhost:4000/services/callback/<service>` | client pages allowed to receive the code, separated by commas |
@@ -376,6 +380,7 @@ npm run server:test
 | `workflows/test_catalogue.py` | `about.json` format and version, `/api/node-types` |
 | `workflows/test_api.py` | workflow API: create, read, replace, enable, delete, only one's own workflows |
 | `workflows/test_validation.py` | one test per invalid structure, parameter and reference |
+| `workflows/test_hooks.py` | beat schedule, a workflow runs on its own, disabled workflows skipped, one check at a time, failing trigger, event delivered twice, state reset on edit, GitHub issue end to end |
 | `workflows/test_engine.py` | order, condition branches, substitution as text only, missing values, failure, history, once per event |
 
 Google and GitHub are replaced by fakes in the tests: no real account or network access is needed.
