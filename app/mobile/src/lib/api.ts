@@ -56,7 +56,34 @@ export interface AuthResponse {
   user: User;
 }
 
-export class ApiError extends Error {}
+export interface WorkflowNode {
+  name: string;
+  kind: 'trigger' | 'condition' | 'reaction';
+  service: string;
+  action: string;
+}
+export interface Workflow {
+  id: number;
+  name: string;
+  enabled: boolean;
+  nodes: WorkflowNode[];
+  updated_at: string;
+}
+
+export class ApiError extends Error {
+  // HTTP status, 0 when the server could not be reached
+  status: number;
+
+  constructor(message: string, status = 0) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+function authHeaders(token: string) {
+  return { Authorization: `Bearer ${token}` };
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   // Abort after 10s so a hanging connection fails instead of spinning forever.
@@ -81,7 +108,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     // The server returns errors as { "detail": "..." }
-    throw new ApiError(data.detail ?? `Server error (${response.status}).`);
+    throw new ApiError(data.detail ?? `Server error (${response.status}).`, response.status);
   }
   return data as T;
 }
@@ -127,5 +154,18 @@ export function oauthCallback(provider: 'google' | 'github', code: string, state
   return request<AuthResponse>(`/api/auth/oauth/${provider}/callback`, {
     method: 'POST',
     body: JSON.stringify({ code, state }),
+  });
+}
+
+// ----- Workflows (built on the web, the app lists them and turns them on or off) -----
+export function listWorkflows(token: string) {
+  return request<Workflow[]>('/api/workflows', { headers: authHeaders(token) });
+}
+
+export function setWorkflowEnabled(token: string, id: number, enabled: boolean) {
+  return request<Workflow>(`/api/workflows/${id}`, {
+    method: 'PATCH',
+    headers: authHeaders(token),
+    body: JSON.stringify({ enabled }),
   });
 }
