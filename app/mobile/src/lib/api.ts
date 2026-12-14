@@ -1,4 +1,5 @@
 // API client for the AREA server. The base URL is user-configurable (see settings).
+import type { Workflow, WorkflowExecution } from '@area/shared';
 import * as SecureStore from 'expo-secure-store';
 
 // 10.0.2.2 is the host machine as seen from the Android emulator.
@@ -56,20 +57,6 @@ export interface AuthResponse {
   user: User;
 }
 
-export interface WorkflowNode {
-  name: string;
-  kind: 'trigger' | 'condition' | 'reaction';
-  service: string;
-  action: string;
-}
-export interface Workflow {
-  id: number;
-  name: string;
-  enabled: boolean;
-  nodes: WorkflowNode[];
-  updated_at: string;
-}
-
 export class ApiError extends Error {
   // HTTP status, 0 when the server could not be reached
   status: number;
@@ -82,7 +69,7 @@ export class ApiError extends Error {
 }
 
 function authHeaders(token: string) {
-  return { Authorization: `Bearer ${token}` };
+  return { Authorization: ['Bearer', token].join(' ') };
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -167,5 +154,11 @@ export function setWorkflowEnabled(token: string, id: number, enabled: boolean) 
     method: 'PATCH',
     headers: authHeaders(token),
     body: JSON.stringify({ enabled }),
+  });
+}
+
+export function listWorkflowExecutions(token: string, id: number) {
+  return request<WorkflowExecution[]>(`/api/workflows/${id}/executions`, {
+    headers: authHeaders(token),
   });
 }

@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Pressable,
   RefreshControl,
   StyleSheet,
   Switch,
@@ -14,11 +15,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import type { Workflow, WorkflowExecution } from '@area/shared';
 import { AuthColors } from '@/constants/theme';
-import { ApiError, listWorkflows, setWorkflowEnabled, type Workflow } from '@/lib/api';
+import { ApiError, listWorkflowExecutions, listWorkflows, setWorkflowEnabled } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
-// "github.issue_opened, then 4 reactions"
 function summary(workflow: Workflow) {
   const trigger = workflow.nodes.find((node) => node.kind === 'trigger');
   const reactions = workflow.nodes.filter((node) => node.kind === 'reaction').length;
@@ -32,15 +33,16 @@ export default function WorkflowsScreen() {
   const c = AuthColors[scheme];
 
   const [workflows, setWorkflows] = useState<Workflow[] | null>(null);
+  const [executions, setExecutions] = useState<Record<number, WorkflowExecution[]>>({});
+  const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Ids whose switch is waiting for the server
   const [pending, setPending] = useState<number[]>([]);
+  const [loadingHistoryId, setLoadingHistoryId] = useState<number | null>(null);
 
   const handleError = useCallback(
     (err: unknown) => {
       if (err instanceof ApiError && err.status === 401) {
-        // The token was revoked or the account deleted: back to the login screen
         signOut();
         return;
       }
@@ -61,7 +63,6 @@ export default function WorkflowsScreen() {
     }
   }, [token, handleError]);
 
-  // Reload each time the tab is shown, so a workflow created on the web appears
   useFocusEffect(
     useCallback(() => {
       load();
@@ -82,7 +83,6 @@ export default function WorkflowsScreen() {
       setWorkflows((list) =>
         list?.map((item) => (item.id === workflow.id ? { ...item, enabled: value } : item)) ?? null,
       );
-    // Show the new state at once, and put the old one back if the server refuses
     replace(enabled);
     setPending((ids) => [...ids, workflow.id]);
     try {
@@ -94,6 +94,23 @@ export default function WorkflowsScreen() {
       handleError(err);
     } finally {
       setPending((ids) => ids.filter((id) => id !== workflow.id));
+    }
+  }
+
+  async function loadHistory(workflow: Workflow) {
+    if (!token) {
+      return;
+    }
+    setError(null);
+    setLoadingHistoryId(workflow.id);
+    try {
+      const history = await listWorkflowExecutions(token, workflow.id);
+      setExecutions((current) => ({ ...current, [workflow.id]: history }));
+      setExpanded((current) => ({ ...current, [workflow.id]: true }));
+    } catch (err) {
+      handleError(err);
+    } finally {
+      setLoadingHistoryId(null);
     }
   }
 
@@ -115,6 +132,14 @@ export default function WorkflowsScreen() {
         ListHeaderComponent={
           <View style={styles.header}>
             <Text style={[styles.title, { color: c.textHeading }]}>Workflows</Text>
+            <Text style={[styles.detail, { color: c.text }]}>
+              Enabled workflows run automatically. Events that occur while a workflow is paused are
+              not replayed when it is re-enabled.
+            </Text>
+            <Text style={[styles.note, { color: c.text }]}>
+              Automatic checks can take up to a minute. For GitHub, only issues opened after the
+              workflow is created trigger it.
+            </Text>
             {error ? (
               <Text style={[styles.error, { color: c.danger }]} accessibilityRole="alert">
                 {error}
@@ -137,6 +162,26 @@ export default function WorkflowsScreen() {
               <Text style={[styles.detail, { color: item.enabled ? c.accent : c.text }]}>
                 {item.enabled ? 'Enabled' : 'Disabled'}
               </Text>
+              <Pressable
+                accessibilityRole="button"
+                disabled={loadingHistoryId === item.id}
+                onPress={() => {
+                  if (expanded[item.id]) {
+                    setExpanded((current) => ({ ...current, [item.id]: false }));
+                  } else {
+                    void loadHistory(item);
+                  }
+                }}>
+                <Text style={[styles.historyButton, { color: c.accent }]}>
+                  {loadingHistoryId === item.id
+                    ? 'Loading history…'
+                    : expanded[item.id]
+                      ? 'Hide history'
+                      : executions[item.id]
+                        ? 'Refresh history'
+                        : 'Show execution history'}
+                </Text>
+              </Pressable>
             </View>
             <Switch
               value={item.enabled}
@@ -145,6 +190,40 @@ export default function WorkflowsScreen() {
               trackColor={{ true: c.accent, false: c.border }}
               accessibilityLabel={`${item.enabled ? 'Disable' : 'Enable'} ${item.name}`}
             />
+            {expanded[item.id] ? (
+              <View style={[styles.history, { borderTopColor: c.border }]}>
+                {executions[item.id]?.length ? (
+                  executions[item.id].map((execution) => (
+                    <View key={execution.id} style={styles.execution}>
+                      <Text style={[styles.executionTitle, { color: c.textHeading }]}>
+                        Execution #{execution.id} · {execution.status}
+                        {execution.started_at
+                          ? ` · ${new Date(execution.started_at).toLocaleString()}`
+                          : ''}
+                      </Text>
+                      {execution.steps.map((step) => (
+                        <View key={`${execution.id}-${step.position}`} style={styles.step}>
+                          <Text style={[styles.stepTitle, { color: c.textHeading }]}>
+                            {step.node_name} · {step.status}
+                          </Text>
+                          {step.error ? (
+                            <Text style={[styles.stepError, { color: c.danger }]}>{step.error}</Text>
+                          ) : null}
+                          <Text selectable style={[styles.json, { color: c.text }]}>
+                            Inputs: {JSON.stringify(step.inputs)}
+                          </Text>
+                          <Text selectable style={[styles.json, { color: c.text }]}>
+                            Outputs: {JSON.stringify(step.outputs)}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  ))
+                ) : (
+                  <Text style={[styles.meta, { color: c.text }]}>No executions yet.</Text>
+                )}
+              </View>
+            ) : null}
           </View>
         )}
       />
@@ -162,13 +241,24 @@ const styles = StyleSheet.create({
   empty: { fontSize: 15, lineHeight: 22 },
   card: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 12,
     borderWidth: 1,
     borderRadius: 12,
     padding: 16,
   },
-  cardText: { flex: 1, gap: 4 },
+  cardText: { flex: 1, gap: 4, minWidth: 180 },
   name: { fontSize: 17, fontWeight: '600' },
-  detail: { fontSize: 14 },
+  detail: { fontSize: 14, lineHeight: 20 },
+  note: { fontSize: 12, lineHeight: 17 },
+  historyButton: { fontSize: 14, fontWeight: '500', paddingTop: 4 },
+  meta: { fontSize: 13 },
+  history: { flexBasis: '100%', borderTopWidth: 1, paddingTop: 12, gap: 12 },
+  execution: { gap: 10 },
+  executionTitle: { fontSize: 14, fontWeight: '600' },
+  step: { gap: 4, paddingLeft: 10 },
+  stepTitle: { fontSize: 13, fontWeight: '500' },
+  stepError: { fontSize: 13 },
+  json: { fontSize: 12, lineHeight: 17 },
 });
