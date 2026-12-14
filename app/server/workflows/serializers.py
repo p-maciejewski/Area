@@ -1,7 +1,15 @@
 from django.db import transaction
 from rest_framework import serializers
 
-from .models import NAME_PATTERN, Edge, Execution, ExecutionStep, Node, Workflow
+from .models import (
+    NAME_PATTERN,
+    Edge,
+    Execution,
+    ExecutionStep,
+    HookState,
+    Node,
+    Workflow,
+)
 from .registry import get_node_type
 from .validation import validate_workflow
 
@@ -119,6 +127,10 @@ class WorkflowSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def update(self, workflow, validated_data):
         nodes, edges = validated_data.pop("nodes", None), validated_data.pop("edges", None)
+        if nodes is not None or (validated_data.get("enabled") and not workflow.enabled):
+            # The hook starts over: a new trigger, or the events that came while the workflow
+            # was disabled, must not start it
+            HookState.objects.filter(workflow=workflow).delete()
         for field, value in validated_data.items():
             setattr(workflow, field, value)
         workflow.save()
