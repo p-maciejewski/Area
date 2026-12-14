@@ -59,7 +59,7 @@ There is no API route yet. The contract tried in the proofs of concept is in [op
 | [app/shared](app/shared) | TypeScript code shared by both clients |
 | [docs/tech](docs/tech) | technology choices |
 | [docs/features](docs/features) | selected additional features |
-| [docs/architecture](docs/architecture) | architecture questions |
+| [docs/architecture](docs/architecture) | core architecture: components, workflow run, persistence model; architecture questions |
 | [docs/adr](docs/adr) | architecture decision records |
 | [docs/management](docs/management) | method and task breakdown |
 | [poc](poc) | proofs of concept used to choose the stack |
