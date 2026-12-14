@@ -1,37 +1,29 @@
 import { useNavigate } from 'react-router';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import GoogleAuthButton from './GoogleAuthButton';
+import { api, TOKEN_KEY } from '../../api';
 
 function Login() {
   const navigate = useNavigate();
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const handleLogin = async () => {
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     setError(null);
 
-    if (!username.trim() || !password) {
-      setError("Renseigne ton nom d'utilisateur et ton mot de passe.");
-      return;
-    }
-
     setLoading(true);
-
-    // try {
-    //   await login(username.trim(), password);
-    //   navigate("/home");
-    // } catch (err) {
-    //   setError(
-    //     err instanceof ApiError
-    //       ? err.message
-    //       : "Une erreur inattendue est survenue."
-    //   );
-    // } finally {
-    //   setLoading(false);
-    // }
-    navigate("/home");
+    try {
+      const result = await api.login(email.trim(), password);
+      sessionStorage.setItem(TOKEN_KEY, result.token);
+      navigate("/home");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Une erreur inattendue est survenue.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -40,20 +32,22 @@ function Login() {
         <div className="w2/4 h-full text-text text-center text-3xl">
           Login
         </div>
-        <div className="flex flex-col items-center w-full gap-10">
+        <form className="flex flex-col items-center w-full gap-10" onSubmit={handleLogin}>
 
           <input
-            id="username"
-            type="username"
-            placeholder="User name"
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
+            id="email"
+            type="email"
+            required
+            placeholder="Email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
             className="flex flex-1 rounded-xl p-5 w-2/3 h-7 border-2 text-text border-text"
           />
 
           <input
             id="password"
             type="password"
+            required
             placeholder="Password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
@@ -72,7 +66,7 @@ function Login() {
           <button
             disabled={loading}
             className='flex-row flex text-text shadow-xs shadow-white gap-2 cursor-pointer bg-bg rounded-2xl hover:scale-[1.20] duration-500 transition-all p-2.5 w-2/5 justify-center items-center text-2xl disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100'
-            onClick={handleLogin}
+            type="submit"
           >
             {loading ? "Connexion..." : "Login"}
           </button>
@@ -81,10 +75,10 @@ function Login() {
             <span>ou</span>
             <span className="h-px flex-1 bg-text/30" />
           </div>
+          </form>
           <GoogleAuthButton />
         </div>
 
-      </div>
     </div>
   )
 };

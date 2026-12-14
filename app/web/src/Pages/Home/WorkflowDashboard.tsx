@@ -1,0 +1,436 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import type { NodeType, User, Workflow, WorkflowInput } from '@area/shared'
+import { api, TOKEN_KEY } from '../../api'
+
+const panelClass = 'rounded-md border border-[#3f4147] bg-[#2b2d31] p-5'
+const inputClass =
+  'w-full rounded border border-[#3f4147] bg-[#1e1f22] px-3 py-2 text-sm text-[#dbdee1] outline-none focus:border-[#00a8fc]'
+
+function nodeTypeKey(nodeType: NodeType) {
+  return `${nodeType.service}.${nodeType.action}`
+}
+
+function emptyParameters(nodeType: NodeType) {
+  return Object.fromEntries(Object.keys(nodeType.parameters).map((name) => [name, '']))
+}
+
+function ParameterFields({
+  nodeType,
+  values,
+  onChange,
+}: {
+  nodeType: NodeType
+  values: Record<string, string>
+  onChange: (name: string, value: string) => void
+}) {
+  return (
+    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      {Object.entries(nodeType.parameters).map(([name, description]) => (
+        <label key={name} className="flex flex-col gap-1 text-sm">
+          <span className="font-medium text-[#f2f3f5]">{name}</span>
+          <span className="text-xs text-[#949ba4]">{description}</span>
+          <input
+            required
+            value={values[name] ?? ''}
+            onChange={(event) => onChange(name, event.target.value)}
+            className={inputClass}
+          />
+        </label>
+      ))}
+    </div>
+  )
+}
+
+function WorkflowDashboard() {
+  const navigate = useNavigate()
+  const [token] = useState(() => sessionStorage.getItem(TOKEN_KEY))
+  const [user, setUser] = useState<User | null>(null)
+  const [workflows, setWorkflows] = useState<Workflow[]>([])
+  const [nodeTypes, setNodeTypes] = useState<NodeType[]>([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [name, setName] = useState('')
+  const [triggerKey, setTriggerKey] = useState('')
+  const [conditionKey, setConditionKey] = useState('')
+  const [reactionKey, setReactionKey] = useState('')
+  const [falseReactionKey, setFalseReactionKey] = useState('')
+  const [useCondition, setUseCondition] = useState(false)
+  const [parameters, setParameters] = useState<Record<string, Record<string, string>>>({})
+
+  useEffect(() => {
+    if (!token) {
+      navigate('/login', { replace: true })
+      return
+    }
+
+    let active = true
+    Promise.all([api.getMe(token), api.listWorkflows(token), api.listNodeTypes(token)])
+      .then(([currentUser, currentWorkflows, availableNodeTypes]) => {
+        if (!active) return
+        setUser(currentUser)
+        setWorkflows(currentWorkflows)
+        setNodeTypes(availableNodeTypes)
+        const trigger = availableNodeTypes.find((nodeType) => nodeType.kind === 'trigger')
+        const condition = availableNodeTypes.find((nodeType) => nodeType.kind === 'condition')
+        const reaction = availableNodeTypes.find((nodeType) => nodeType.kind === 'reaction')
+        if (trigger) {
+          setTriggerKey(nodeTypeKey(trigger))
+          setParameters((current) => ({ ...current, trigger: emptyParameters(trigger) }))
+        }
+        if (condition) {
+          setConditionKey(nodeTypeKey(condition))
+          setParameters((current) => ({ ...current, condition: emptyParameters(condition) }))
+        }
+        if (reaction) {
+          setReactionKey(nodeTypeKey(reaction))
+          setFalseReactionKey(nodeTypeKey(reaction))
+          setParameters((current) => ({
+            ...current,
+            reaction: emptyParameters(reaction),
+            falseReaction: emptyParameters(reaction),
+          }))
+        }
+      })
+      .catch((cause: unknown) => {
+        if (!active) return
+        if (cause instanceof Error && 'status' in cause && cause.status === 401) {
+          sessionStorage.removeItem(TOKEN_KEY)
+          navigate('/login', { replace: true })
+          return
+        }
+        setError(cause instanceof Error ? cause.message : 'Impossible de charger les données.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [navigate, token])
+
+  const triggerTypes = nodeTypes.filter((nodeType) => nodeType.kind === 'trigger')
+  const conditionTypes = nodeTypes.filter((nodeType) => nodeType.kind === 'condition')
+  const reactionTypes = nodeTypes.filter((nodeType) => nodeType.kind === 'reaction')
+
+  function getNodeType(key: string) {
+    return nodeTypes.find((nodeType) => nodeTypeKey(nodeType) === key)
+  }
+
+  function selectNodeType(
+    group: string,
+    setKey: (key: string) => void,
+    key: string,
+  ) {
+    const nodeType = getNodeType(key)
+    if (!nodeType) return
+    setKey(key)
+    setParameters((current) => ({ ...current, [group]: emptyParameters(nodeType) }))
+  }
+
+  function updateParameter(group: string, name: string, value: string) {
+    setParameters((current) => ({
+      ...current,
+      [group]: { ...current[group], [name]: value },
+    }))
+  }
+
+  function typeSelect(
+    label: string,
+    options: NodeType[],
+    value: string,
+    group: string,
+    setKey: (key: string) => void,
+  ) {
+    return (
+      <label className="flex flex-col gap-2 text-sm">
+        <span className="font-medium text-[#f2f3f5]">{label}</span>
+        <select
+          required
+          value={value}
+          onChange={(event) => selectNodeType(group, setKey, event.target.value)}
+          className={inputClass}
+        >
+          {options.map((nodeType) => (
+            <option key={nodeTypeKey(nodeType)} value={nodeTypeKey(nodeType)}>
+              {nodeType.service} · {nodeType.action}
+            </option>
+          ))}
+        </select>
+        {getNodeType(value) && (
+          <span className="text-xs text-[#949ba4]">{getNodeType(value)?.description}</span>
+        )}
+      </label>
+    )
+  }
+
+  async function createWorkflow(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!token) return
+    const trigger = getNodeType(triggerKey)
+    const condition = useCondition ? getNodeType(conditionKey) : undefined
+    const reaction = getNodeType(reactionKey)
+    const falseReaction = useCondition ? getNodeType(falseReactionKey) : undefined
+    if (!trigger || !reaction || (useCondition && (!condition || !falseReaction))) {
+      setError('Choisis un déclencheur et une réaction valides.')
+      return
+    }
+
+    const workflow: WorkflowInput = {
+      name: name.trim(),
+      nodes: [
+        { name: 'trigger', service: trigger.service, action: trigger.action, parameters: parameters.trigger ?? {} },
+        ...(condition
+          ? [{ name: 'check', service: condition.service, action: condition.action, parameters: parameters.condition ?? {} }]
+          : []),
+        {
+          name: condition ? 'when_true' : 'reaction',
+          service: reaction.service,
+          action: reaction.action,
+          parameters: parameters.reaction ?? {},
+        },
+        ...(falseReaction
+          ? [{
+              name: 'when_false',
+              service: falseReaction.service,
+              action: falseReaction.action,
+              parameters: parameters.falseReaction ?? {},
+            }]
+          : []),
+      ],
+      edges: condition
+        ? [
+            { source: 'trigger', target: 'check', branch: '' },
+            { source: 'check', target: 'when_true', branch: 'true' },
+            { source: 'check', target: 'when_false', branch: 'false' },
+          ]
+        : [{ source: 'trigger', target: 'reaction', branch: '' }],
+    }
+
+    setSaving(true)
+    setError(null)
+    try {
+      const created = await api.createWorkflow(token, workflow)
+      setWorkflows((current) => [created, ...current])
+      setName('')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Le workflow n’a pas pu être créé.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function toggleWorkflow(workflow: Workflow) {
+    if (!token) return
+    setError(null)
+    try {
+      const updated = await api.updateWorkflow(token, workflow.id, { enabled: !workflow.enabled })
+      setWorkflows((current) => current.map((item) => item.id === updated.id ? updated : item))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Le workflow n’a pas pu être modifié.')
+    }
+  }
+
+  async function deleteWorkflow(workflow: Workflow) {
+    if (!token) return
+    setError(null)
+    try {
+      await api.deleteWorkflow(token, workflow.id)
+      setWorkflows((current) => current.filter((item) => item.id !== workflow.id))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Le workflow n’a pas pu être supprimé.')
+    }
+  }
+
+  async function logout() {
+    if (!token) return
+    setError(null)
+    try {
+      await api.logout(token)
+      sessionStorage.removeItem(TOKEN_KEY)
+      navigate('/login', { replace: true })
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'La déconnexion a échoué.')
+    }
+  }
+
+  const selectedTrigger = getNodeType(triggerKey)
+  const selectedCondition = getNodeType(conditionKey)
+  const selectedReaction = getNodeType(reactionKey)
+  const selectedFalseReaction = getNodeType(falseReactionKey)
+
+  return (
+    <main className="min-h-dvh bg-[#1e1f22] text-[#dbdee1] antialiased">
+      <header className="border-b border-[#3f4147]">
+        <div className="mx-auto flex h-14 max-w-5xl items-center gap-4 px-5 sm:px-8">
+          <a href="/home" className="text-lg font-black tracking-[0.2em] text-[#949cf7]">AREA</a>
+          <span className="text-sm text-[#949ba4]">Workflows</span>
+          <div className="ml-auto flex items-center gap-4 text-sm">
+            {user && <span>{user.username}</span>}
+            <button type="button" onClick={logout} className="text-[#b5bac1] hover:text-white">
+              Se déconnecter
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-5xl space-y-8 px-5 py-10 sm:px-8">
+        <div>
+          <h1 className="text-2xl font-semibold text-[#f2f3f5]">Construire un workflow</h1>
+          <p className="mt-2 text-sm text-[#b5bac1]">
+            Les déclencheurs, conditions et réactions sont chargés depuis le serveur AREA.
+          </p>
+        </div>
+
+        {error && (
+          <p role="alert" className="rounded border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+            {error}
+          </p>
+        )}
+
+        {loading ? (
+          <p role="status" className="text-sm text-[#b5bac1]">Chargement du serveur…</p>
+        ) : (
+          <>
+            {reactionTypes.length === 0 && (
+              <p role="status" className="rounded border border-[#f0b232]/40 bg-[#f0b232]/10 px-4 py-3 text-sm text-[#f2d18b]">
+                Le serveur ne propose actuellement aucune réaction. Il expose {triggerTypes.length} déclencheur(s)
+                et {conditionTypes.length} condition(s), mais il faut au moins une réaction pour enregistrer
+                un workflow. Le formulaire sera disponible dès qu’une réaction sera ajoutée au backend.
+              </p>
+            )}
+
+            {reactionTypes.length > 0 && triggerTypes.length === 0 && (
+              <p role="alert" className="text-sm text-red-200">
+                Le serveur ne propose aucun déclencheur, le workflow ne peut pas être créé.
+              </p>
+            )}
+
+            {reactionTypes.length > 0 && triggerTypes.length > 0 && (
+              <form onSubmit={createWorkflow} className={`${panelClass} space-y-6`}>
+                <label className="flex flex-col gap-2 text-sm">
+                  <span className="font-medium text-[#f2f3f5]">Nom du workflow</span>
+                  <input
+                    required
+                    maxLength={255}
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    className={inputClass}
+                  />
+                </label>
+
+                <section>
+                  {typeSelect('Déclencheur', triggerTypes, triggerKey, 'trigger', setTriggerKey)}
+                  {selectedTrigger && (
+                    <ParameterFields
+                      nodeType={selectedTrigger}
+                      values={parameters.trigger ?? {}}
+                      onChange={(field, value) => updateParameter('trigger', field, value)}
+                    />
+                  )}
+                </section>
+
+                {conditionTypes.length > 0 && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={useCondition}
+                      onChange={(event) => setUseCondition(event.target.checked)}
+                    />
+                    Ajouter une condition avec deux branches
+                  </label>
+                )}
+
+                {useCondition && conditionTypes.length > 0 && (
+                  <section>
+                    {typeSelect('Condition', conditionTypes, conditionKey, 'condition', setConditionKey)}
+                    {selectedCondition && (
+                      <ParameterFields
+                        nodeType={selectedCondition}
+                        values={parameters.condition ?? {}}
+                        onChange={(field, value) => updateParameter('condition', field, value)}
+                      />
+                    )}
+                  </section>
+                )}
+
+                <section>
+                  {typeSelect(useCondition ? 'Réaction si vrai' : 'Réaction', reactionTypes, reactionKey, 'reaction', setReactionKey)}
+                  {selectedReaction && (
+                    <ParameterFields
+                      nodeType={selectedReaction}
+                      values={parameters.reaction ?? {}}
+                      onChange={(field, value) => updateParameter('reaction', field, value)}
+                    />
+                  )}
+                </section>
+
+                {useCondition && (
+                  <section>
+                    {typeSelect('Réaction si faux', reactionTypes, falseReactionKey, 'falseReaction', setFalseReactionKey)}
+                    {selectedFalseReaction && (
+                      <ParameterFields
+                        nodeType={selectedFalseReaction}
+                        values={parameters.falseReaction ?? {}}
+                        onChange={(field, value) => updateParameter('falseReaction', field, value)}
+                      />
+                    )}
+                  </section>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded bg-[#5865f2] px-4 py-2 text-sm font-medium text-white hover:bg-[#4752c4] disabled:opacity-60"
+                >
+                  {saving ? 'Enregistrement…' : 'Créer le workflow'}
+                </button>
+              </form>
+            )}
+
+            <section className="space-y-4">
+              <div>
+                <h2 className="text-lg font-semibold text-[#f2f3f5]">Mes workflows</h2>
+                <p className="mt-1 text-sm text-[#949ba4]">Données enregistrées sur le serveur.</p>
+              </div>
+              {workflows.length === 0 ? (
+                <div className={panelClass}>
+                  <p className="text-sm text-[#b5bac1]">Aucun workflow enregistré.</p>
+                </div>
+              ) : (
+                workflows.map((workflow) => (
+                  <article key={workflow.id} className={`${panelClass} flex flex-wrap items-center gap-4`}>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-medium text-[#f2f3f5]">{workflow.name}</h3>
+                      <p className="mt-1 text-xs text-[#949ba4]">
+                        {workflow.nodes.length} nœud(s) · {workflow.enabled ? 'Activé' : 'Désactivé'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleWorkflow(workflow)}
+                      className="rounded border border-[#4e5058] px-3 py-2 text-sm hover:bg-[#3f4147]"
+                    >
+                      {workflow.enabled ? 'Désactiver' : 'Activer'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteWorkflow(workflow)}
+                      className="rounded border border-red-500/40 px-3 py-2 text-sm text-red-200 hover:bg-red-500/10"
+                    >
+                      Supprimer
+                    </button>
+                  </article>
+                ))
+              )}
+            </section>
+          </>
+        )}
+      </div>
+    </main>
+  )
+}
+
+export default WorkflowDashboard

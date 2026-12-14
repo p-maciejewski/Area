@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import GoogleAuthButton from './GoogleAuthButton';
+import { api, TOKEN_KEY } from '../../api';
 
 function Register() {
   const navigate = useNavigate();
@@ -12,13 +13,9 @@ function Register() {
   const [loading, setLoading] = useState(false);
 
 
-  const handleRegister = async () => {
+  const handleRegister = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     setError(null);
-
-    if (!username.trim() || !email.trim() || !password || !confirm) {
-      setError("Tous les champs sont obligatoires.");
-      return;
-    }
 
     if (password !== confirm) {
       setError("Les deux mots de passe ne correspondent pas.");
@@ -27,19 +24,15 @@ function Register() {
 
     setLoading(true);
 
-    // try {
-    //   await register(username.trim(), email.trim(), password, confirm);
-    //   navigate("/login");
-    // } catch (err) {
-    //   setError(
-    //     err instanceof ApiError
-    //       ? err.message
-    //       : "Une erreur inattendue est survenue."
-    //   );
-    // } finally {
-    //   setLoading(false);
-    // }
-    navigate("/login");
+    try {
+      const result = await api.register(email.trim(), username.trim(), password);
+      sessionStorage.setItem(TOKEN_KEY, result.token);
+      navigate("/home");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Une erreur inattendue est survenue.");
+    } finally {
+      setLoading(false);
+    }
   }
 
 
@@ -49,10 +42,11 @@ function Register() {
         <div className="w2/4 h-full text-text text-center text-3xl">
           Register
         </div>
-        <div className="flex flex-col items-center w-full gap-10">
+        <form className="flex flex-col items-center w-full gap-10" onSubmit={handleRegister}>
           <input
             id="username"
             type="username"
+            required
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             placeholder="Name"
@@ -62,6 +56,7 @@ function Register() {
           <input
             id="email"
             type="email"
+            required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             placeholder="Email"
@@ -71,6 +66,7 @@ function Register() {
           <input
             id="password"
             type="password"
+            required
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="Password"
@@ -80,6 +76,7 @@ function Register() {
           <input
             id="passwordConfirm"
             type="password"
+            required
             value={confirm}
             onChange={(event) => setConfirm(event.target.value)}
             placeholder="Confirm password"
@@ -98,7 +95,7 @@ function Register() {
           <button
             disabled={loading}
             className='flex-row flex text-text shadow-xs shadow-white gap-2 cursor-pointer bg-bg rounded-2xl hover:scale-[1.20] duration-500 transition-all p-2.5 w-2/5 justify-center items-center text-2xl disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100'
-            onClick={handleRegister}
+            type="submit"
           >
             {loading ? "Création..." : "Register"}
           </button>
@@ -107,10 +104,10 @@ function Register() {
             <span>ou</span>
             <span className="h-px flex-1 bg-text/30" />
           </div>
+          </form>
           <GoogleAuthButton />
         </div>
 
-      </div>
     </div>
   )
 };
