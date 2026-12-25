@@ -9,6 +9,7 @@
     "app/shared"
   ],
   "scripts": {
+    "start":"docker compose up --build beat db redis server web worker",
     "dev": "concurrently -n server,web -c blue,green \"npm:server\" \"npm:web\"",
     "server": "npm run manage -- runserver",
     "server:install": "python3 -m venv app/server/.venv && app/server/.venv/bin/pip install -r app/server/requirements.txt",
@@ -32,7 +33,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pierre54200/Area.git"
+    "url": "git+https://github.com/p-maciejewski/Area.git"
   },
   "bugs": {
     "url": "https://github.com/pierre54200/Area/issues"
