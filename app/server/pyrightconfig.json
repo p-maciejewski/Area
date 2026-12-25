@@ -1,0 +1,6 @@
+{
+  "venvPath": "/home/ilpinciatore/delivery/Area/app/server",
+  "venv": ".venv",
+  "typeCheckingMode": "basic",
+  "reportMissingTypeStubs": false
+}
