@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   mirror:
-    if: github.repository == 'pierre54200/Area'
+    if: github.repository == 'p-maciejewski/Area'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
