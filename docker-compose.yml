@@ -18,6 +18,8 @@ x-server-environment: &server-environment
   OAUTH_GITHUB_CLIENT_ID: ${OAUTH_GITHUB_CLIENT_ID:-}
   OAUTH_GITHUB_CLIENT_SECRET: ${OAUTH_GITHUB_CLIENT_SECRET:-}
   OAUTH_ALLOWED_REDIRECT_URIS: ${OAUTH_ALLOWED_REDIRECT_URIS:-http://localhost:4000/auth/callback/google,http://localhost:4000/auth/callback/github}
+  MAIL_HOST: ${MAIL_HOST:-mailpit}
+  MAIL_PORT: ${MAIL_PORT:-1025}
 
 # Watch rules for the server code, shared by the server and the worker.
 # Only used with `docker compose up --watch` or `docker compose watch`.
@@ -155,6 +157,13 @@ services:
             - dist/
         - action: rebuild
           path: ./app/shared
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
 
 volumes:
   pgdata:
