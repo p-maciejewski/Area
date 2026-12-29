@@ -20,6 +20,7 @@ x-server-environment: &server-environment
   OAUTH_ALLOWED_REDIRECT_URIS: ${OAUTH_ALLOWED_REDIRECT_URIS:-http://localhost:4000/auth/callback/google,http://localhost:4000/auth/callback/github}
   MAIL_HOST: ${MAIL_HOST:-mailpit}
   MAIL_PORT: ${MAIL_PORT:-1025}
+  WEB_URL: ${WEB_URL:-http://localhost:4000}
 
 # Watch rules for the server code, shared by the server and the worker.
 # Only used with `docker compose up --watch` or `docker compose watch`.

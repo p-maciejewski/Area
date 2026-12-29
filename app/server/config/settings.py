@@ -169,16 +169,6 @@ CELERY_BEAT_SCHEDULE = {
     },
 }
 
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
-
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
-
-
 CORS_ALLOWED_ORIGINS = os.environ.get(
     "CORS_ALLOWED_ORIGINS", "http://localhost:4000"
 ).split(",")
@@ -212,3 +202,5 @@ MAILERS = {
     },
 }
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "AREA <noreply@area.local>")
+# Address of the web client, used in the links sent by email
+WEB_URL = os.environ.get("WEB_URL", "http://localhost:4000").rstrip("/")

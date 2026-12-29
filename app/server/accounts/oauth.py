@@ -211,7 +211,13 @@ def _find_or_create_user(provider, profile):
         user = User.objects.filter(email__iexact=email).first()
         if user is None:
             # 3. Unknown person: create an account without a local password
-            user = User(email=email, username=_unique_username(profile["name"] or email.split("@")[0]))
+            user = User(email=email, email_verified=True, username=_unique_username(profile["name"] or email.split("@")[0]))
+            user.set_unusable_password()
+            user.save()
+        elif not user.email_verified:
+            # Whoever registered never proved they own this address: their password must not
+            # open the account of the real owner, who just did
+            user.email_verified = True
             user.set_unusable_password()
             user.save()
         ExternalIdentity.objects.create(

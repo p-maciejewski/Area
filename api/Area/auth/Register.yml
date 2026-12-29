@@ -17,16 +17,11 @@ http:
 
 runtime:
   scripts:
-    - type: after-response
-      code: |-
-        if (res.status === 201) {
-          bru.setVar("token", res.body.token);
-        }
     - type: tests
       code: |-
         test("account is created", function () {
           expect(res.status).to.equal(201);
-          expect(res.body.token).to.be.a("string");
+          expect(res.body.email).to.be.a("string");
         });
 
 settings:

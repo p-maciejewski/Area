@@ -1,4 +1,4 @@
-from django.contrib.auth import authenticate
+from django.contrib.auth import authenticate, get_user_model
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.authtoken.models import Token
@@ -6,17 +6,22 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .confirmation import confirm, send_confirmation
 from .oauth import OAuthError, build_authorization_url, complete_login
 from .serializers import (
     AuthResponseSerializer,
+    ConfirmEmailSerializer,
     DeleteSerializer,
     ErrorSerializer,
     LoginSerializer,
     OAuthAuthorizeResponseSerializer,
     OAuthCallbackSerializer,
     RegisterSerializer,
+    ResendConfirmationSerializer,
     UserSerializer,
 )
+
+User = get_user_model()
 
 
 def _auth_response(user, status_code):
@@ -33,13 +38,59 @@ class RegisterView(APIView):
         tags=["auth"],
         auth=[],
         request=RegisterSerializer,
-        responses={201: AuthResponseSerializer, 400: ErrorSerializer},
+        responses={201: UserSerializer, 400: ErrorSerializer},
     )
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-        return _auth_response(user, status.HTTP_201_CREATED)
+        send_confirmation(user)
+        # No token: the user logs in once the address is confirmed
+        return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
+
+
+class ConfirmEmailView(APIView):
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+
+    @extend_schema(
+        operation_id="confirmEmail",
+        tags=["auth"],
+        auth=[],
+        request=ConfirmEmailSerializer,
+        responses={204: None, 400: ErrorSerializer},
+    )
+    def post(self, request):
+        serializer = ConfirmEmailSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if not confirm(serializer.validated_data["token"]):
+            return Response(
+                {"detail": "This link is invalid or has expired."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ResendConfirmationView(APIView):
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+
+    @extend_schema(
+        operation_id="resendConfirmation",
+        tags=["auth"],
+        auth=[],
+        request=ResendConfirmationSerializer,
+        responses={204: None, 400: ErrorSerializer},
+    )
+    def post(self, request):
+        serializer = ResendConfirmationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"].lower()
+        user = User.objects.filter(email=email, email_verified=False, is_active=True).first()
+        if user:
+            send_confirmation(user)
+        # Same answer in every case: it does not tell whether the account exists
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class LoginView(APIView):
@@ -51,7 +102,7 @@ class LoginView(APIView):
         tags=["auth"],
         auth=[],
         request=LoginSerializer,
-        responses={200: AuthResponseSerializer, 400: ErrorSerializer, 401: ErrorSerializer},
+        responses={200: AuthResponseSerializer, 400: ErrorSerializer, 401: ErrorSerializer, 403: ErrorSerializer},
     )
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
@@ -66,6 +117,12 @@ class LoginView(APIView):
             return Response(
                 {"detail": "Invalid email or password."},
                 status=status.HTTP_401_UNAUTHORIZED,
+            )
+        if not user.email_verified:
+            # Only reached with the right password, so this reveals nothing to a stranger
+            return Response(
+                {"detail": "Confirm your email address before logging in."},
+                status=status.HTTP_403_FORBIDDEN,
             )
         return _auth_response(user, status.HTTP_200_OK)
 
