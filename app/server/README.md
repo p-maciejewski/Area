@@ -14,7 +14,7 @@ Worker and beat by hand: `.venv/bin/celery -A config worker` and `.venv/bin/cele
 
 An administrator made with `server:superuser` can open `/admin` at once. To log in to the clients, tick **Email verified** on the account in `/admin`.
 
-Addresses: `/admin` (staff only), `/api/docs` (Swagger), `/api/schema` (OpenAPI).
+Addresses: `/admin` (staff only, see [Administration](#administration)), `/api/docs` (Swagger), `/api/schema` (OpenAPI).
 
 ## API
 
@@ -83,7 +83,7 @@ One trigger, reactions, at most one condition splitting the chain into two branc
 | History | one step per node run, saved as soon as it ends |
 | Once per event | the event is recorded before the run: at most one run, even with two workers |
 
-**Hooks** (`workflows/tasks.py`): every `HOOK_INTERVAL_SECONDS`, beat queues a check of each enabled workflow; the worker polls its trigger, saves the state, and queues one run per new event. A workflow is never polled twice at once; a failing service keeps its state for the next tick; queued events survive a worker restart; editing or re-enabling a workflow resets its trigger. Keep a single beat. Logs: `docker compose logs -f beat worker`.
+**Hooks** (`workflows/tasks.py`): every `HOOK_INTERVAL_SECONDS`, beat queues a check of each enabled workflow whose owner is active and that uses no disabled service; the worker polls its trigger, saves the state, and queues one run per new event. A workflow is never polled twice at once; a failing service keeps its state for the next tick; queued events survive a worker restart; editing or re-enabling a workflow resets its trigger. Keep a single beat. Logs: `docker compose logs -f beat worker`.
 
 ## Node types
 
@@ -96,6 +96,22 @@ One trigger, reactions, at most one condition splitting the chain into two branc
 | `github.add_label` | reaction | `repository`, `issue`, `label` | `labels` |
 
 Text comparisons ignore case. A trigger's first check only remembers what exists. `about.json` is generated from this registry (its `version` rises when a field is renamed or removed). New node type: [HOWTOCONTRIBUTE.md](../../HOWTOCONTRIBUTE.md).
+
+## Administration
+
+`/admin`, for staff accounts only. Reasons and limits: [ADR 0005](../../docs/adr/0005-administration-area.md).
+
+| Page | What an administrator can do |
+| --- | --- |
+| Users | disable: login refused, current token refused, workflows stopped. Password and email cannot be changed |
+| Services | disable: the workflows that use it stop, new subscriptions are refused, unsubscribing still works |
+| Workflows | read the nodes, enable or disable |
+| Service subscriptions, External identities, Executions | read or delete, without the tokens |
+| Log entries | read the audit: who changed what, and when |
+
+To disable several rows, select them and use the **Action** menu. A disabled object also stops the events already queued. **Events missed while disabled are ignored** when it is enabled again.
+
+A new service gets its row in **Services** after the next `migrate`.
 
 ## Configuration
 
@@ -116,4 +132,4 @@ Text comparisons ignore case. A trigger's first check only remembers what exists
 
 ## Tests
 
-`npm run server:test`. External services are mocked: no account or network needed. Coverage: accounts (model, API, email confirmation, OAuth flow, one test per attack on the Google `id_token`), services (encrypted tokens, subscription flow, refresh, revocation, GitHub nodes), workflows (models, registry, catalogue, API, validation, engine, hooks).
+`npm run server:test`. External services are mocked: no account or network needed. Coverage: accounts (model, API, email confirmation, OAuth flow, one test per attack on the Google `id_token`), services (encrypted tokens, subscription flow, refresh, revocation, GitHub nodes), workflows (models, registry, catalogue, API, validation, engine, hooks, administration).

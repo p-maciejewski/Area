@@ -10,3 +10,4 @@ A decision that changes gets a new record; the old one takes the status `superse
 | [0002](0002-persistence.md) | Persistence: PostgreSQL, workflow nodes and links as rows | accepted |
 | [0003](0003-client-frameworks.md) | Clients: React (web) + React Native with Expo (mobile) | accepted |
 | [0004](0004-workflow-failure-and-delivery.md) | Workflow engine: stop at the first failure, each event at most once | accepted |
+| [0005](0005-administration-area.md) | Administration area: Django admin, restricted | accepted |
