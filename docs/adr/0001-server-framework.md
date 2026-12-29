@@ -40,3 +40,5 @@ The Plan expected django-allauth for OIDC and OAuth2. The login (`accounts/oauth
 
 - `poc/1/server`: 10/10 tests on PostgreSQL, OpenAPI contract test, OIDC login with PKCE, a duplicated event processed once by the Celery worker.
 - `app/server`: the CI runs the linter, the tests on PostgreSQL and `spectacular --validate` on every pull request.
+
+The proofs of concept in `poc/` were removed after the MVP. They remain available in the [`v1` tag](https://github.com/p-maciejewski/Area/tree/v1/poc).

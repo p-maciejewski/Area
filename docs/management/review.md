@@ -21,4 +21,12 @@
 | Hand-written shared types | TODO (Tristan) | types can drift from OpenAPI |
 | M08, M17, i18n postponed | TODO (team) | three tasks added to W5 and W6 |
 
+## Since the MVP
+
+| Date | Change | Left to do |
+| --- | --- | --- |
+| 2026-12-26 | shared development secrets in Infisical | |
+| 2026-12-29 | M08, server side: email confirmation (PR #122), with Mailpit in development | web and mobile screens |
+| 2026-12-29 | proofs of concept removed (PR #123), kept in the `v1` tag | |
+
 Feature selection: unchanged. Progress: [progress.md](../features/progress.md).

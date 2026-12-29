@@ -1,6 +1,6 @@
 # AREA: core architecture
 
-State at the MVP. The decisions behind it are in [`docs/adr/`](../adr/README.md).
+State on 2026-12-29. The decisions behind it are in [`docs/adr/`](../adr/README.md).
 
 ## Components
 
@@ -10,16 +10,18 @@ flowchart LR
     mobile["Mobile client<br/>React Native, Android APK"]
     server["Server<br/>Django + DRF, gunicorn, port 8000"]
     worker["Worker<br/>Celery: hooks and workflow runs"]
-    beat["Celery Beat<br/>schedules the hooks (M14, to come)"]
+    beat["Celery Beat<br/>schedules the hooks"]
     db[("PostgreSQL")]
     redis[("Redis<br/>task queue")]
     services["GitHub, Google APIs"]
+    mail["SMTP server<br/>Mailpit in development"]
 
     web -- "HTTPS, JSON, Bearer token" --> server
     mobile -- "HTTPS, JSON, Bearer token" --> server
     server --> db
     server -- "OAuth2: subscribe, refresh, revoke" --> services
-    beat -.-> redis
+    server -- "confirmation emails" --> mail
+    beat --> redis
     redis --> worker
     worker --> db
     worker -- "poll Actions, run REActions" --> services
@@ -29,10 +31,10 @@ Every container is declared in `docker-compose.yml`. The clients only talk to th
 
 | Part | Where | Role |
 | --- | --- | --- |
-| `accounts` | `app/server/accounts` | local and OIDC login (Google, GitHub), API tokens |
+| `accounts` | `app/server/accounts` | local login with email confirmation, Google (OIDC) and GitHub login, API tokens |
 | `services` | `app/server/services` | OAuth2 subscriptions with encrypted tokens; Actions and REActions of each service in `services/nodes/` |
 | `workflows` | `app/server/workflows` | node type registry, workflow API and validation, execution engine, history, `about.json` |
-| hooks | `app/server/workflows/engine.py` (`handle_event`), scheduler to come (M14) | detect events with no client open, run each event once |
+| hooks | `app/server/workflows/tasks.py`, then `engine.py` (`handle_event`) | detect events with no client open, run each event once |
 
 ## A workflow run
 
@@ -78,6 +80,7 @@ erDiagram
 
     User {
         string email UK "case-insensitive"
+        bool email_verified
     }
     ExternalIdentity {
         string provider

@@ -30,4 +30,6 @@ git push -u origin test/blocked-dependency
 
 Open a pull request to `dev`: **Web dependencies** fails naming `lodash`, and **Merge** is disabled. Close it and delete the branch. For the server, use `requests==2.25.0`.
 
+**Real case**: on 2026-12-29 the mobile audit blocked on `node-forge` 1.4.4 (high, through Expo). Fixed by updating it to 1.6.0 (commit `6ad8711`).
+
 Recorded run: _add the link here_.

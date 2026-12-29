@@ -36,10 +36,29 @@ What the server checks on every callback:
 
 The provider tokens of a login are not kept: the login only proves who the user is.
 
+## Email confirmation
+
+A local account can only log in once its address is confirmed. Google and GitHub accounts are confirmed from the start: the provider verified the address.
+
+1. `POST /api/auth/register` creates the account and sends a link to `WEB_URL/confirm-email?token=...`. It returns no AREA token.
+2. The web client sends the token to `POST /api/auth/confirm`. The screen is still to be written.
+3. Until then, `POST /api/auth/login` answers 403, only after the right password.
+
+| Choice | Why |
+| --- | --- |
+| Token signed with `DJANGO_SECRET_KEY`, valid 24 hours, not stored | nothing to clean up; a modified or expired token is refused |
+| The token names the account and the address | an old link does not confirm a new address |
+| The link does not log in | a leaked email does not open the account |
+| `confirm/resend` always answers 204 | it does not tell whether an account exists |
+| A mail server failure keeps the account | the user asks for another email |
+
+Limits: no rate limit on `register` and `confirm/resend` yet. `register` tells when an address is already used. Accounts created before this rule count as confirmed. Code: `accounts/confirmation.py`.
+
 ## Linking an external identity to a local account
 
 1. The provider identity (`ExternalIdentity`: provider + `sub` or GitHub id) is known: log in to its account.
 2. Otherwise, a local account has the same email **and** the provider verified it: link the identity to it.
+   If that account was never confirmed, its password is removed: whoever registered did not prove they own the address, and must not keep access to the account of its real owner.
 3. Otherwise, create an account without a local password.
 
 An unverified email is never used to link, because it could belong to someone else.
@@ -61,4 +80,4 @@ Same code flow, state and PKCE as the login, with two extra checks: the attempt 
 | Revoked at the provider on unsubscribe, then deleted | `services/oauth.py` |
 | Never shown in the API, the admin or the logs | `services/admin.py`, serializers |
 
-Details and the provider setup are in [the server README](../../app/server/README.md#login-with-google-and-github).
+Details and the provider setup are in [the server README](../../app/server/README.md#provider-setup).

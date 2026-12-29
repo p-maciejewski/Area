@@ -1,6 +1,6 @@
 # AREA: task breakdown
 
-Plan W1, MVP end of W4, Final end of W8 (assumed). Each task is a GitHub issue. Columns: owner, week, tasks that must finish first. Changes at the MVP: [mvp-review.md](mvp-review.md).
+Plan W1, MVP end of W4, Final end of W8 (assumed). Each task is a GitHub issue. Columns: owner, week, tasks that must finish first. Changes at the MVP: [review.md](review.md).
 
 ## Roles
 

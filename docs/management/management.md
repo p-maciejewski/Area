@@ -26,6 +26,5 @@ We work in a **Kanban flow organised by the 3 milestones** (Plan, MVP, Final):
 | Local checks | Lefthook: protected branch, merge conflicts, secrets (gitleaks), commit message |
 | Shared secrets | Infisical Cloud (US region, project `Area`), for the team only: the project starts from `.env.example` without it |
 | API testing | Bruno collection in `api/Area/` |
-| Knowledge base | Obsidian vault in `docs/notes/` |
 
 From the MVP, the CI also runs the lint, tests, build and secret scan on every pull request.
