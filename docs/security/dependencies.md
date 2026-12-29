@@ -17,7 +17,9 @@
 
 | Date | Package | Severity | Part | Why accepted | Compensating measure | Review |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-09 | `minimatch` via `@expo/fingerprint` | moderate | mobile | below threshold; the automatic fix downgrades Expo and breaks the app | Expo tooling only, not our code | next Expo update |
+| | none at the moment | | | | | |
+
+**Closed**: `minimatch` via `@expo/fingerprint` (moderate), accepted on 2026-12-09, fixed on 2026-12-29 by an `overrides` entry in the root `package.json` that forces version 11. Remove the entry once Expo asks for a fixed version itself.
 
 ## Reproduce a blocked contribution
 

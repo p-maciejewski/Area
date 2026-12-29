@@ -45,5 +45,10 @@
   "devDependencies": {
     "concurrently": "^10.1.0",
     "lefthook": "^2.3.3"
+  },
+  "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.10"
+    }
   }
 }
