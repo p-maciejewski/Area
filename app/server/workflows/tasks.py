@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 @shared_task
 def check_hooks():
     """Queue a check of every enabled workflow. Returns the number of workflows queued."""
-    ids = list(Workflow.objects.filter(enabled=True).values_list("pk", flat=True))
+    ids = list(Workflow.objects.filter(enabled=True, owner__is_active=True).values_list("pk", flat=True))
     for workflow_id in ids:
         check_workflow.delay(workflow_id)
     return len(ids)
@@ -51,7 +51,7 @@ def _claim(workflow, now):
 @shared_task
 def check_workflow(workflow_id):
     """Poll the trigger of one workflow and queue its new events. Returns the number of events."""
-    workflow = Workflow.objects.filter(pk=workflow_id, enabled=True).select_related("owner").first()
+    workflow = Workflow.objects.filter(pk=workflow_id, enabled=True, owner__is_active=True).select_related("owner").first()
     if workflow is None:
         return 0
     trigger = workflow.nodes.filter(kind=Node.Kind.TRIGGER).first()
@@ -84,7 +84,7 @@ def check_workflow(workflow_id):
 @shared_task(acks_late=True)
 def run_event(workflow_id, event_id, data):
     """Run a workflow for one event. Returns the status of the execution, or None if it did not run."""
-    workflow = Workflow.objects.filter(pk=workflow_id, enabled=True).select_related("owner").first()
+    workflow = Workflow.objects.filter(pk=workflow_id, enabled=True, owner__is_active=True).select_related("owner").first()
     if workflow is None:
         return None
     execution = handle_event(workflow, event_id, data)
