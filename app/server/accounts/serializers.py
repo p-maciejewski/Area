@@ -36,6 +36,14 @@ class RegisterSerializer(serializers.Serializer):
         return User.objects.create_user(**validated_data)
 
 
+class ConfirmEmailSerializer(serializers.Serializer):
+    token = serializers.CharField()
+
+
+class ResendConfirmationSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, style={"input_type": "password"})

@@ -20,7 +20,10 @@ Addresses: `/admin` (staff only), `/api/docs` (Swagger), `/api/schema` (OpenAPI)
 
 | Method | Path | Public | What it does |
 | --- | --- | --- | --- |
-| POST | `/api/auth/register`, `/api/auth/login` | yes | returns `{token, user}` |
+| POST | `/api/auth/register` | yes | returns the user and sends the confirmation email, no token |
+| POST | `/api/auth/confirm` | yes | confirms the address with the `{"token"}` of the email, valid 24 hours |
+| POST | `/api/auth/confirm/resend` | yes | sends the email again; always 204 |
+| POST | `/api/auth/login` | yes | returns `{token, user}`; 403 while the address is not confirmed |
 | POST | `/api/auth/logout` | | revokes the token |
 | GET | `/api/auth/me` | | the logged-in user |
 | POST | `/api/auth/delete` | | deletes the account; confirms with `{"password"}`, or `{"email"}` for accounts without a password |

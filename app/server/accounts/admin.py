@@ -20,9 +20,10 @@ class AccountChangeForm(UserChangeForm):
 class UserAdmin(BaseUserAdmin):
     form = AccountChangeForm
     add_form = AccountCreationForm
-    list_display = ("email", "username", "is_active", "is_staff", "date_joined")
+    list_display = ("email", "username", "email_verified", "is_active", "is_staff", "date_joined")
     search_fields = ("email", "username")
     ordering = ("email",)
+    fieldsets = (*BaseUserAdmin.fieldsets, ("Email", {"fields": ("email_verified",)}))
     add_fieldsets = (
         (None, {"fields": ("email", "username", "password1", "password2")}),
     )
