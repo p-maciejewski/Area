@@ -5,7 +5,7 @@ from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 from django.core.exceptions import PermissionDenied
 from rest_framework.authtoken.models import TokenProxy
 
-from workflows.models import HookState
+from workflows.switch import SwitchAdminMixin
 
 from .models import ExternalIdentity, User
 
@@ -25,7 +25,8 @@ class AccountChangeForm(UserChangeForm):
 
 
 @admin.register(User)
-class UserAdmin(BaseUserAdmin):
+class UserAdmin(SwitchAdminMixin, BaseUserAdmin):
+    switch = "is_active"
     form = AccountChangeForm
     add_form = AccountCreationForm
     list_display = ("email", "username", "email_verified", "is_active", "is_staff", "date_joined")
@@ -48,19 +49,8 @@ class UserAdmin(BaseUserAdmin):
         # Administrators change their own password at /admin/password_change/
         raise PermissionDenied
 
-    def construct_change_message(self, request, form, formsets, add=False):
-        # Django only logs the name of the field: say which way the switch went
-        if not add and "is_active" in form.changed_data:
-            message = "Enabled" if form.cleaned_data["is_active"] else "Disabled"
-            others = [name for name in form.changed_data if name != "is_active"]
-            return f"{message}, changed {', '.join(others)}" if others else message
-        return super().construct_change_message(request, form, formsets, add)
-
-    def save_model(self, request, obj, form, change):
-        if change and obj.is_active and "is_active" in form.changed_data:
-            # Events missed while the user was disabled are ignored, not replayed
-            HookState.objects.filter(workflow__owner=obj).delete()
-        super().save_model(request, obj, form, change)
+    def hook_filter(self, obj):
+        return {"workflow__owner": obj}
 
 
 @admin.register(ExternalIdentity)

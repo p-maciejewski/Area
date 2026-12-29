@@ -99,10 +99,27 @@ class AdminTests(TestCase):
             for secret in (token.key, "SECRET-ACCESS", "SECRET-REFRESH"):
                 self.assertNotContains(page, secret)
 
-    def test_workflows_are_read_only(self):
+    def test_only_the_switch_of_a_workflow_can_be_changed(self):
         path = f"/admin/workflows/workflow/{self.workflow.pk}/change/"
-        self.assertContains(self.client.get(path), "Triage")
-        self.assertEqual(self.client.post(path, {"name": "Changed"}).status_code, 403)
+        page = self.client.get(path)
+        self.assertNotContains(page, "nodes-0-parameters")
+        # Hidden fields of the page, always sent by the browser
+        nodes = page.context["inline_admin_formsets"][0].formset.management_form
+        hidden = {nodes.add_prefix(name): value for name, value in nodes.initial.items()}
+        HookState.objects.create(workflow=self.workflow, data={"last": 3})
+        response = self.client.post(path, {**hidden, "name": "Changed", "nodes-0-action": "changed"})
+        self.assertEqual(response.status_code, 302)
+        self.workflow.refresh_from_db()
+        self.assertEqual((self.workflow.name, self.workflow.enabled), ("Triage", False))
+        self.assertFalse(self.workflow.nodes.filter(action="changed").exists())
+        self.assert_stopped()
+
+        self.client.post(path, {**hidden, "enabled": "on"})
+        self.workflow.refresh_from_db()
+        self.assertTrue(self.workflow.enabled)
+        self.assertFalse(HookState.objects.exists())
+        messages = [entry.get_change_message() for entry in LogEntry.objects.order_by("pk")]
+        self.assertEqual(messages, ["Disabled", "Enabled"])
 
     def test_an_administrator_cannot_take_over_an_account(self):
         path = f"/admin/accounts/user/{self.user.pk}/password/"
@@ -114,6 +131,35 @@ class AdminTests(TestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, "user@x.com")
         self.assertEqual(self.client.get("/admin/accounts/externalidentity/add/").status_code, 403)
+
+    def test_actions_of_the_lists(self):
+        for path, obj, switch in (
+            ("accounts/user", self.user, "is_active"),
+            ("services/service", self.github, "enabled"),
+            ("workflows/workflow", self.workflow, "enabled"),
+        ):
+            with self.subTest(path):
+                url = f"/admin/{path}/"
+                self.assertContains(self.client.get(url), "Disable selected")
+                HookState.objects.create(workflow=self.workflow, data={"last": 3})
+                self.client.post(url, {"action": "disable_selected", "_selected_action": [obj.pk]})
+                obj.refresh_from_db()
+                self.assertFalse(getattr(obj, switch))
+                self.assert_stopped()
+                self.client.post(url, {"action": "enable_selected", "_selected_action": [obj.pk]})
+                obj.refresh_from_db()
+                self.assertTrue(getattr(obj, switch))
+                self.assertFalse(HookState.objects.exists())
+        messages = [entry.get_change_message() for entry in LogEntry.objects.order_by("pk")]
+        self.assertEqual(messages, ["Disabled", "Enabled"] * 3)
+
+    def test_an_administrator_cannot_disable_themselves_with_the_action(self):
+        self.client.post(
+            "/admin/accounts/user/", {"action": "disable_selected", "_selected_action": [self.admin.pk, self.user.pk]}
+        )
+        self.admin.refresh_from_db()
+        self.user.refresh_from_db()
+        self.assertEqual((self.admin.is_active, self.user.is_active), (True, False))
 
     def test_changes_are_audited(self):
         self.switch_github(False)
