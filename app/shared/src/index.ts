@@ -124,7 +124,9 @@ function errorMessage(data: unknown, status: number): string {
 }
 
 export function createApiClient(baseUrl: string) {
-  const origin = baseUrl.replace(/\/+$/, '')
+  let end = baseUrl.length
+  while (baseUrl[end - 1] === '/') end--
+  const origin = baseUrl.slice(0, end)
 
   async function request<T>(
     path: string,
