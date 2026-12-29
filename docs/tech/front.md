@@ -43,3 +43,5 @@ Options A and C were built in `poc/`. Options B and D are compared on paper.
 **React (web) + React Native with Expo (mobile).** We first leaned towards option B for its single codebase, but the comparison showed A scores higher on accessibility and the builder, so we changed before development started.
 
 Accepted consequences: screens are written twice, which is acceptable since the mobile client has no builder; a shared package holds the API client and translations.
+
+The proofs of concept in `poc/` were removed after the MVP. They remain available in the [`v1` tag](https://github.com/p-maciejewski/Area/tree/v1/poc).

@@ -5,6 +5,8 @@ from django.db.models.functions import Lower
 
 class User(AbstractUser):
     email = models.EmailField(unique=True)
+    # Proved with the link sent by email, or by the identity provider
+    email_verified = models.BooleanField(default=False)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ("username",)

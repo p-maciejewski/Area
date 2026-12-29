@@ -114,6 +114,19 @@ class OAuthFlowTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["user"]["id"], existing.id)
 
+    def test_link_drops_the_password_of_an_unconfirmed_account(self):
+        # Someone registered with the address of Bob before he came
+        User.objects.create_user(email="bob@gmail.com", username="bob", password="x")
+        self.google_login(self.start().data["state"])
+        user = User.objects.get()
+        self.assertTrue(user.email_verified)
+        self.assertFalse(user.has_usable_password())
+
+    def test_link_keeps_the_password_of_a_confirmed_account(self):
+        User.objects.create_user(email="bob@gmail.com", username="bob", password="x", email_verified=True)
+        self.google_login(self.start().data["state"])
+        self.assertTrue(User.objects.get().has_usable_password())
+
     def test_unverified_email_is_refused(self):
         User.objects.create_user(email="bob@gmail.com", username="bob", password="x")
         response, _ = self.google_login(self.start().data["state"], email_verified=False)

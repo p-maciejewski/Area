@@ -14,12 +14,19 @@ class AuthApiTests(APITestCase):
             format="json",
         )
 
-    def test_register_returns_token_and_user(self):
+    def register_and_log_in(self):
+        self.register()
+        User.objects.update(email_verified=True)
+        return self.client.post(
+            "/api/auth/login", {"email": "alice@x.com", "password": PASSWORD}, format="json"
+        ).data["token"]
+
+    def test_register_returns_the_user_without_token(self):
         response = self.register()
         self.assertEqual(response.status_code, 201)
-        self.assertIn("token", response.data)
-        self.assertEqual(response.data["user"]["email"], "alice@x.com")
-        self.assertNotIn("password", response.data["user"])
+        self.assertNotIn("token", response.data)
+        self.assertEqual(response.data["email"], "alice@x.com")
+        self.assertNotIn("password", response.data)
 
     def test_register_rejects_duplicate_email_any_case(self):
         self.register()
@@ -32,7 +39,7 @@ class AuthApiTests(APITestCase):
         self.assertEqual(response.status_code, 400)
 
     def test_login_with_good_and_bad_password(self):
-        self.register()
+        self.register_and_log_in()
         ok = self.client.post("/api/auth/login", {"email": "Alice@x.com", "password": PASSWORD}, format="json")
         self.assertEqual(ok.status_code, 200)
         self.assertIn("token", ok.data)
@@ -47,27 +54,27 @@ class AuthApiTests(APITestCase):
 
     def test_me_requires_token(self):
         self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
-        token = self.register().data["token"]
+        token = self.register_and_log_in()
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         response = self.client.get("/api/auth/me")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["username"], "alice")
 
     def test_logout_revokes_token(self):
-        token = self.register().data["token"]
+        token = self.register_and_log_in()
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         self.assertEqual(self.client.post("/api/auth/logout").status_code, 204)
         self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
 
     def test_delete_needs_the_password(self):
-        token = self.register().data["token"]
+        token = self.register_and_log_in()
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         wrong = self.client.post("/api/auth/delete", {"password": "wrong"}, format="json")
         self.assertEqual(wrong.status_code, 403)
         self.assertTrue(User.objects.filter(email="alice@x.com").exists())
 
     def test_delete(self):
-        token = self.register().data["token"]
+        token = self.register_and_log_in()
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         response = self.client.post("/api/auth/delete", {"password": PASSWORD}, format="json")
         self.assertEqual(response.status_code, 204)
@@ -90,7 +97,7 @@ class AuthApiTests(APITestCase):
         self.assertFalse(User.objects.filter(pk=user.pk).exists())
 
     def test_account_with_password_cannot_confirm_with_email(self):
-        token = self.register().data["token"]
+        token = self.register_and_log_in()
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         response = self.client.post("/api/auth/delete", {"email": "alice@x.com"}, format="json")
         self.assertEqual(response.status_code, 403)

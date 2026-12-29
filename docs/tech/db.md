@@ -41,3 +41,5 @@ Options A and C were used in `poc/`. Options B and D are compared on paper.
 **PostgreSQL**, with relational tables for entities and JSONB for the parameters of workflow nodes. Nodes and links are rows, so the model sets no maximum on the number of reactions.
 
 Accepted consequences: part of the validation of JSONB parameters happens in code, and some PostgreSQL-specific features tie us to this engine.
+
+The proofs of concept in `poc/` were removed after the MVP. They remain available in the [`v1` tag](https://github.com/p-maciejewski/Area/tree/v1/poc).

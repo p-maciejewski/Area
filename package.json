@@ -9,7 +9,9 @@
     "app/shared"
   ],
   "scripts": {
-    "start":"docker compose up --build beat db redis server web worker",
+    "login": "infisical login",
+    "secrets": "infisical secrets-manager secrets export --env=dev --format=dotenv --output-file=.env.tmp && mv .env.tmp .env",
+    "start": "docker compose up --build beat db redis server web worker mailpit",
     "dev": "concurrently -n server,web -c blue,green \"npm:server\" \"npm:web\"",
     "server": "npm run manage -- runserver",
     "server:install": "python3 -m venv app/server/.venv && app/server/.venv/bin/pip install -r app/server/requirements.txt",
@@ -41,6 +43,7 @@
   "homepage": "https://github.com/pierre54200/Area#readme",
   "license": "ISC",
   "devDependencies": {
-    "concurrently": "^10.1.0"
+    "concurrently": "^10.1.0",
+    "lefthook": "^2.3.3"
   }
 }
