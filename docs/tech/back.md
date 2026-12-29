@@ -41,3 +41,5 @@ Options A and C were built in `poc/`, against the same OpenAPI contract. Option 
 **Django + Django REST Framework**, with drf-spectacular for OpenAPI, django-allauth for OIDC and OAuth2, and **Celery + Redis** for hooks.
 
 Accepted consequences: two languages in the project (Python and TypeScript, client types generated from the OpenAPI description), and two more containers (Redis and the worker).
+
+The proofs of concept in `poc/` were removed after the MVP. They remain available in the [`v1` tag](https://github.com/p-maciejewski/Area/tree/v1/poc).

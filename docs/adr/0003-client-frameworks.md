@@ -36,3 +36,5 @@ React for the web client, React Native with Expo for the mobile client, and a sh
 
 - `poc/1/web`, `poc/1/mobile`: web build of 70 kB gzip, Android bundle built, token stored encrypted.
 - `poc/2/web`, `poc/2/mobile` (option C): the app runs in a WebView and stores the token unencrypted.
+
+The proofs of concept in `poc/` were removed after the MVP. They remain available in the [`v1` tag](https://github.com/p-maciejewski/Area/tree/v1/poc).

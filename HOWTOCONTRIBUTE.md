@@ -21,7 +21,7 @@ For branches, commits and pull requests, see [CONTRIBUTING.md](.github/CONTRIBUT
 2. Add its variables to `.env.example`, with a description and a harmless
    placeholder. The product must still start when they are not filled in.
 3. Add the real values in Infisical (project `Area`, environment `dev`), and tell
-   the team to run `npm run secrets1` from `poc/`.
+   the team to run `npm run secrets`.
 4. Read the values from the environment. Never write them in the code, a
    Dockerfile or a log.
 5. Register the service. TODO: file and interface.

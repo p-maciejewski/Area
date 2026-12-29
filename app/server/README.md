@@ -12,6 +12,8 @@ Django + DRF server, Celery worker and beat, PostgreSQL and Redis. Run commands 
 
 Worker and beat by hand: `.venv/bin/celery -A config worker` and `.venv/bin/celery -A config beat`, from `app/server`. With Docker, migrations run at startup.
 
+An administrator made with `server:superuser` can open `/admin` at once. To log in to the clients, tick **Email verified** on the account in `/admin`.
+
 Addresses: `/admin` (staff only), `/api/docs` (Swagger), `/api/schema` (OpenAPI).
 
 ## API
@@ -39,7 +41,7 @@ Addresses: `/admin` (staff only), `/api/docs` (Swagger), `/api/schema` (OpenAPI)
 | GET, PUT, PATCH, DELETE | `/api/workflows/<id>` | | read, replace, change `name` / `enabled`, delete |
 | GET | `/api/workflows/<id>/executions` | | 50 latest runs with their steps |
 
-Login, account linking and token handling: [authentication.md](../../docs/architecture/authentication.md).
+Login, account linking and token handling: [authentification.md](../../docs/architecture/authentification.md).
 
 ## Provider setup
 
@@ -93,7 +95,7 @@ One trigger, reactions, at most one condition splitting the chain into two branc
 | `github.comment_issue` | reaction | `repository`, `issue`, `text` | `url` |
 | `github.add_label` | reaction | `repository`, `issue`, `label` | `labels` |
 
-Text comparisons ignore case. A trigger's first check only remembers what exists. `about.json` is generated from this registry (its `version` rises when a field is renamed or removed). New node type: [HOWTOCONTRIBUTE.md](../../.github/HOWTOCONTRIBUTE.md).
+Text comparisons ignore case. A trigger's first check only remembers what exists. `about.json` is generated from this registry (its `version` rises when a field is renamed or removed). New node type: [HOWTOCONTRIBUTE.md](../../HOWTOCONTRIBUTE.md).
 
 ## Configuration
 
@@ -107,8 +109,11 @@ Text comparisons ignore case. A trigger's first check only remembers what exists
 | `CELERY_BROKER_URL` | `redis://localhost:6379/0` | broker |
 | `HOOK_INTERVAL_SECONDS` | `60` | seconds between two trigger checks |
 | `OAUTH_GOOGLE_*`, `OAUTH_GITHUB_*` | empty | client id and secret; empty disables the provider |
+| `MAIL_HOST`, `MAIL_PORT` | `localhost`, `1025` (`mailpit` with Docker) | SMTP server, without login or TLS |
+| `DEFAULT_FROM_EMAIL` | `AREA <noreply@area.local>` | sender of the emails, not passed by `docker-compose.yml` |
+| `WEB_URL` | `http://localhost:4000` | web client address in the emails; a phone needs the address of the computer |
 | `OAUTH_ALLOWED_REDIRECT_URIS` | the local login and subscription pages | client pages allowed to receive a code |
 
 ## Tests
 
-`npm run server:test`. External services are mocked: no account or network needed. Coverage: accounts (model, API, OAuth flow, one test per attack on the Google `id_token`), services (encrypted tokens, subscription flow, refresh, revocation, GitHub nodes), workflows (models, registry, catalogue, API, validation, engine, hooks).
+`npm run server:test`. External services are mocked: no account or network needed. Coverage: accounts (model, API, email confirmation, OAuth flow, one test per attack on the Google `id_token`), services (encrypted tokens, subscription flow, refresh, revocation, GitHub nodes), workflows (models, registry, catalogue, API, validation, engine, hooks).

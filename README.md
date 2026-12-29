@@ -15,7 +15,10 @@ docker compose exec server python manage.py createsuperuser   # optional
 | Web client | http://localhost:4000 |
 | API documentation (Swagger) | http://localhost:8000/api/docs |
 | Administration | http://localhost:8000/admin/ |
+| Mailpit, the emails sent in development | http://localhost:8025 |
 | Android APK | http://localhost:4000/client.apk |
+
+A new account must be confirmed with the link received by email: open it in Mailpit.
 
 The first APK build takes 10 to 30 minutes. Skip it with `--scale mobile=0`. Install it with `adb install -r client.apk`.
 
@@ -39,7 +42,7 @@ Described with OpenAPI at `/api/docs`. Endpoints, authentication and workflows: 
 
 ## Contributing
 
-[CONTRIBUTING.md](.github/CONTRIBUTING.md) (setup, Git rules), [HOWTOCONTRIBUTE.md](.github/HOWTOCONTRIBUTE.md) (add a service or a node), [SECURITY.md](.github/SECURITY.md).
+[CONTRIBUTING.md](.github/CONTRIBUTING.md) (setup, Git rules), [HOWTOCONTRIBUTE.md](HOWTOCONTRIBUTE.md) (add a service or a node), [SECURITY.md](.github/SECURITY.md).
 
 ## Team
 
