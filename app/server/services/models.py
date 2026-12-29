@@ -4,6 +4,20 @@ from django.db import models
 from .fields import EncryptedTextField
 
 
+class Service(models.Model):
+    """Switch of a service, changed in the admin. One row per service, added after each migrate."""
+
+    name = models.CharField(max_length=50, unique=True)
+    # A disabled service stops every workflow that uses it and refuses new subscriptions
+    enabled = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name",)
+
+    def __str__(self):
+        return self.name
+
+
 class ServiceSubscription(models.Model):
     """Delegated access to the user's account at a service, used by hooks while the user is away."""
 

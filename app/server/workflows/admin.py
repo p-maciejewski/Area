@@ -15,6 +15,13 @@ class WorkflowAdmin(admin.ModelAdmin):
     search_fields = ("name", "owner__email")
     inlines = (NodeInline,)
 
+    # Read only: a change made here would skip the validation of the API
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
 
 class ExecutionStepInline(admin.TabularInline):
     model = ExecutionStep
