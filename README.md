@@ -24,7 +24,7 @@ The first APK build takes 10 to 30 minutes. Skip it with `--scale mobile=0`. Ins
 
 ## Run for development
 
-Setup in [CONTRIBUTING.md](.github/CONTRIBUTING.md), then `npm run dev` (server and web) and `npm run mobile`.
+`npm start` runs the stack without the APK, `npm stop` stops it. `npm run web` and `npm run mobile` reload the clients at each change. Setup and commands: [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 ## API
 

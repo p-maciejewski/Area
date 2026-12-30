@@ -2,9 +2,11 @@
 
 React, Vite, Tailwind CSS v4. Login (email, Google, GitHub), service subscriptions, and the workflow builder. API calls go through `@area/shared`.
 
+The server must be running: `npm start`.
+
 | Command (from the root) | What it does |
 | --- | --- |
-| `npm run web` | development server on http://localhost:4000 |
+| `npm run web` | development server on http://localhost:4000. Run `docker compose stop web` first: both use this port |
 | `npm run web:prod` | production build and preview on http://localhost:4173 |
 | `npm run build -w app/web` / `lint -w app/web` | type check and build / ESLint |
 

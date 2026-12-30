@@ -1,16 +1,16 @@
 # AREA server
 
-Django + DRF server, Celery worker and beat, PostgreSQL and Redis. Run commands from the repository root, with a database and a root `.env` ([CONTRIBUTING.md](../../.github/CONTRIBUTING.md#setup)).
+Django + DRF server, Celery worker and beat, PostgreSQL and Redis. Everything runs in Docker: start the stack with `npm start` from the repository root ([CONTRIBUTING.md](../../.github/CONTRIBUTING.md#setup)).
 
-| Command | What it does |
+| Command (from the root) | What it does |
 | --- | --- |
-| `npm run server:install` | creates `.venv`, installs `requirements.txt` |
-| `npm run server:migrations` / `server:migrate` | create / apply migrations |
 | `npm run server:superuser` | creates an administrator |
-| `npm run server` | starts on http://localhost:8000 |
-| `npm run server:test` / `server:lint` | tests / ruff |
+| `npm run server:migrations` | creates the migrations, written in the repository |
+| `npm run server:test` / `server:lint` | tests / ruff, on the code of the image: run `npm start` again after a change |
+| `docker compose exec server python manage.py <command>` | any other Django command |
+| `docker compose logs -f server worker beat` | logs of the server and the hooks |
 
-Worker and beat by hand: `.venv/bin/celery -A config worker` and `.venv/bin/celery -A config beat`, from `app/server`. With Docker, migrations run at startup.
+The API is on http://localhost:8000. Migrations are applied when the server starts.
 
 An administrator made with `server:superuser` can open `/admin` at once. To log in to the clients, tick **Email verified** on the account in `/admin`.
 
@@ -115,7 +115,7 @@ Text comparisons ignore case. A trigger's first check only remembers what exists
 
 To disable several rows, select them and use the **Action** menu. A disabled object also stops the events already queued. **Events missed while disabled are ignored** when it is enabled again.
 
-A new service gets its row in **Services** after the next `migrate`.
+A new service gets its row in **Services** after the next start of the server, which runs `migrate`.
 
 ## Configuration
 
