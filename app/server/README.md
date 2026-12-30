@@ -1,16 +1,16 @@
 # AREA server
 
-Django + DRF server, Celery worker and beat, PostgreSQL and Redis. Run commands from the repository root, with a database and a root `.env` ([CONTRIBUTING.md](../../.github/CONTRIBUTING.md#setup)).
+Django + DRF server, Celery worker and beat, PostgreSQL and Redis. Everything runs in Docker: start the stack with `npm start` from the repository root ([CONTRIBUTING.md](../../.github/CONTRIBUTING.md#setup)).
 
-| Command | What it does |
+| Command (from the root) | What it does |
 | --- | --- |
-| `npm run server:install` | creates `.venv`, installs `requirements.txt` |
-| `npm run server:migrations` / `server:migrate` | create / apply migrations |
 | `npm run server:superuser` | creates an administrator |
-| `npm run server` | starts on http://localhost:8000 |
-| `npm run server:test` / `server:lint` | tests / ruff |
+| `npm run server:migrations` | creates the migrations, written in the repository |
+| `npm run server:test` / `server:lint` | tests / ruff, on the code of the image: run `npm start` again after a change |
+| `docker compose exec server python manage.py <command>` | any other Django command |
+| `docker compose logs -f server worker beat` | logs of the server and the hooks |
 
-Worker and beat by hand: `.venv/bin/celery -A config worker` and `.venv/bin/celery -A config beat`, from `app/server`. With Docker, migrations run at startup.
+The API is on http://localhost:8000. Migrations are applied when the server starts.
 
 An administrator made with `server:superuser` can open `/admin` at once. To log in to the clients, tick **Email verified** on the account in `/admin`.
 
@@ -23,11 +23,14 @@ Addresses: `/admin` (staff only, see [Administration](#administration)), `/api/d
 | Method | Path | Public | What it does |
 | --- | --- | --- | --- |
 | POST | `/api/auth/register` | yes | returns the user and sends the confirmation email, no token |
-| POST | `/api/auth/confirm` | yes | confirms the address with the `{"token"}` of the email, valid 24 hours |
+| POST | `/api/auth/confirm` | yes | confirms the address (new account or new email) with the `{"token"}` of the email, valid 24 hours |
 | POST | `/api/auth/confirm/resend` | yes | sends the email again; always 204 |
 | POST | `/api/auth/login` | yes | returns `{token, user}`; 403 while the address is not confirmed |
 | POST | `/api/auth/logout` | | revokes the token |
-| GET | `/api/auth/me` | | the logged-in user |
+| GET | `/api/auth/me` | | the logged-in user and their preferences |
+| PATCH | `/api/auth/me` | | changes `username`, `theme` (`light`, `dark`, `system`), `text_size` (`small`, `medium`, `large`), `language` (`en`, `fr`): only the fields sent |
+| POST | `/api/auth/password` | | `{current_password, new_password}`; revokes the token and returns `{token, user}` with a new one |
+| POST | `/api/auth/email` | | `{email, password}`; sends a link to the new address, which replaces the old one once opened |
 | POST | `/api/auth/delete` | | deletes the account; confirms with `{"password"}`, or `{"email"}` for accounts without a password |
 | GET | `/api/auth/oauth/<provider>/authorize` | yes | starts a Google or GitHub login |
 | POST | `/api/auth/oauth/<provider>/callback` | yes | ends it with `{code, state}`, returns `{token, user}` |
@@ -112,7 +115,7 @@ Text comparisons ignore case. A trigger's first check only remembers what exists
 
 To disable several rows, select them and use the **Action** menu. A disabled object also stops the events already queued. **Events missed while disabled are ignored** when it is enabled again.
 
-A new service gets its row in **Services** after the next `migrate`.
+A new service gets its row in **Services** after the next start of the server, which runs `migrate`.
 
 ## Configuration
 
@@ -133,4 +136,4 @@ A new service gets its row in **Services** after the next `migrate`.
 
 ## Tests
 
-`npm run server:test`. External services are mocked: no account or network needed. Coverage: accounts (model, API, email confirmation, OAuth flow, one test per attack on the Google `id_token`), services (encrypted tokens, subscription flow, refresh, revocation, GitHub nodes), workflows (models, registry, catalogue, API, validation, engine, hooks, administration), health (each failure named, bounded in time, nothing leaked).
+`npm run server:test`. External services are mocked: no account or network needed. Coverage: accounts (model, API, email confirmation, settings, OAuth flow, one test per attack on the Google `id_token`), services (encrypted tokens, subscription flow, refresh, revocation, GitHub nodes), workflows (models, registry, catalogue, API, validation, engine, hooks, administration), health (each failure named, bounded in time, nothing leaked).

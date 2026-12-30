@@ -95,6 +95,9 @@ erDiagram
     User {
         string email UK "case-insensitive"
         bool email_verified
+        string theme "light, dark or system"
+        string text_size "small, medium or large"
+        string language "en or fr"
     }
     ExternalIdentity {
         string provider

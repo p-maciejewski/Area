@@ -1,4 +1,5 @@
 from django.contrib.auth import authenticate, get_user_model
+from django.db import transaction
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.authtoken.models import Token
@@ -6,10 +7,12 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .confirmation import confirm, send_confirmation
+from .confirmation import confirm, send_change_confirmation, send_confirmation
 from .oauth import OAuthError, build_authorization_url, complete_login
 from .serializers import (
     AuthResponseSerializer,
+    ChangeEmailSerializer,
+    ChangePasswordSerializer,
     ConfirmEmailSerializer,
     DeleteSerializer,
     ErrorSerializer,
@@ -18,6 +21,7 @@ from .serializers import (
     OAuthCallbackSerializer,
     RegisterSerializer,
     ResendConfirmationSerializer,
+    SettingsSerializer,
     UserSerializer,
 )
 
@@ -152,6 +156,84 @@ class MeView(APIView):
     )
     def get(self, request):
         return Response(UserSerializer(request.user).data)
+
+    @extend_schema(
+        operation_id="updateSettings",
+        tags=["auth"],
+        request=SettingsSerializer,
+        responses={200: UserSerializer, 400: ErrorSerializer, 401: ErrorSerializer},
+    )
+    def patch(self, request):
+        """Change the username, the theme, the text size or the language: only the fields sent."""
+        serializer = SettingsSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        return Response(UserSerializer(serializer.save()).data)
+
+
+def _refuse_password(user, password):
+    """Return the answer that refuses the password of the user, or None if it is right.
+
+    Asked again before a sensitive change, so a stolen token alone cannot take the account.
+    """
+    if not user.has_usable_password():
+        message = "This account has no password: it logs in with Google or GitHub."
+    elif not user.check_password(password):
+        message = "Wrong password."
+    else:
+        return None
+    return Response({"detail": message}, status=status.HTTP_403_FORBIDDEN)
+
+
+class ChangePasswordView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        operation_id="changePassword",
+        tags=["auth"],
+        request=ChangePasswordSerializer,
+        responses={200: AuthResponseSerializer, 400: ErrorSerializer, 401: ErrorSerializer, 403: ErrorSerializer},
+    )
+    def post(self, request):
+        """Change the password and log out every device. The answer holds the new token."""
+        user = request.user
+        serializer = ChangePasswordSerializer(data=request.data, context={"user": user})
+        serializer.is_valid(raise_exception=True)
+        refusal = _refuse_password(user, serializer.validated_data["current_password"])
+        if refusal:
+            return refusal
+        with transaction.atomic():
+            user.set_password(serializer.validated_data["new_password"])
+            user.save(update_fields=["password"])
+            # Whoever knew the old password may hold the old token
+            Token.objects.filter(user=user).delete()
+            return _auth_response(user, status.HTTP_200_OK)
+
+
+class ChangeEmailView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        operation_id="changeEmail",
+        tags=["auth"],
+        request=ChangeEmailSerializer,
+        responses={
+            204: None, 400: ErrorSerializer, 401: ErrorSerializer, 403: ErrorSerializer, 503: ErrorSerializer,
+        },
+    )
+    def post(self, request):
+        """Send a link to the new address. The account keeps the old one until it is opened."""
+        serializer = ChangeEmailSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        refusal = _refuse_password(request.user, serializer.validated_data["password"])
+        if refusal:
+            return refusal
+        if not send_change_confirmation(request.user, serializer.validated_data["email"]):
+            return Response(
+                {"detail": "The email could not be sent, please try again later."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 class DeleteView(APIView):
     permission_classes = (IsAuthenticated,)

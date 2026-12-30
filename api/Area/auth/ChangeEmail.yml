@@ -1,0 +1,26 @@
+info:
+  name: ChangeEmail
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/email"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "alice.new@example.com",
+        "password": "{{password}}"
+      }
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("sends the link, read it in Mailpit", function () {
+          expect(res.status).to.equal(204);
+        });

@@ -4,42 +4,43 @@ To add a Service, an Action or a REAction, read [HOWTOCONTRIBUTE.md](../HOWTOCON
 
 ## Setup
 
-Install Node.js 24, Python 3.12+, PostgreSQL, [lefthook](https://lefthook.dev) and [gitleaks](https://github.com/gitleaks/gitleaks/releases) (without it, commits are rejected). From the repository root:
+The server, the database, Redis and the hooks only run in Docker. Install Docker with Compose, Node.js 24, [lefthook](https://lefthook.dev) and [gitleaks](https://github.com/gitleaks/gitleaks/releases) (without it, commits are rejected). From the repository root:
 
 ```bash
 lefthook install
 npm install
-npm run server:install
 cp .env.example .env
+npm start
 ```
 
-Create the database (`sudo -u postgres psql`):
+The placeholders of `.env.example` are enough to start on your computer. Docker creates the database, and the server applies the migrations each time it starts.
 
-```sql
-CREATE ROLE area_user WITH LOGIN PASSWORD 'choose-a-password';
-CREATE DATABASE area_db OWNER area_user;
-```
-
-In `.env`, set `POSTGRES_PASSWORD` and a `DJANGO_SECRET_KEY` from `python3 -c "import secrets; print(secrets.token_urlsafe(50))"`. Then `npm run server:migrate`.
+Then create an administrator with `npm run server:superuser`.
 
 Team members get the shared development values from Infisical instead of filling `.env` by hand: see [Secrets](#secrets).
-
-Without Docker for the server, start the mail server with `docker compose up -d mailpit`: registration sends a confirmation email, readable on http://localhost:8025.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | server (8000) and web (4000) |
-| `npm run mobile` | mobile client with Expo |
-| `npm start` | the whole stack with Docker, without the APK, in the background, then its logs |
+| `npm start` | builds and starts the whole stack in the background, without the APK, then shows its logs. Ctrl+C only leaves the logs |
 | `npm stop` | stops the stack, the data is kept |
-| `npm run secrets` | replace `.env` with the shared development secrets |
-| `npm run server:migrations` / `server:migrate` | create / apply migrations |
-| `npm run server:test` | server tests |
-| `npm run lint` | lint everything |
+| `npm run secrets` | replaces `.env` with the shared development secrets |
+| `npm run server:superuser` | creates an administrator |
+| `npm run server:migrations` | creates the migrations after a change in a `models.py` |
+| `npm run server:test` / `server:lint` | server tests / ruff |
+| `npm run web` | web client reloaded at each change. Run `docker compose stop web` first: both use port 4000 |
+| `npm run mobile` | mobile client with Expo |
+| `npm run lint` | lints everything |
+| `npm run check` | lint, server tests, web build and mobile types: run it before a pull request |
 
-Dependencies: `npm install <pkg> -w app/web`, `npx expo install <pkg>` in `app/mobile`, or `pip install` then `pip freeze > app/server/requirements.txt`. Commit the lock file.
+The `server:*` commands, `lint` and `check` need the stack to be running. The tests and ruff use the code of the image: run `npm start` again after a change.
+
+Any other Django command: `docker compose exec server python manage.py <command>`.
+
+Emails sent in development are readable on http://localhost:8025 (Mailpit).
+
+Dependencies: `npm install <pkg> -w app/web`, `npx expo install <pkg>` in `app/mobile`, and commit the lock file. For the server, add the package with its exact version to `app/server/requirements.txt`, then run `npm start`.
 
 ## Git
 

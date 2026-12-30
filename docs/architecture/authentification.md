@@ -54,6 +54,21 @@ A local account can only log in once its address is confirmed. Google and GitHub
 
 Limits: no rate limit on `register` and `confirm/resend` yet. `register` tells when an address is already used. Accounts created before this rule count as confirmed. Code: `accounts/confirmation.py`.
 
+## Changing the password or the email
+
+Both ask for the current password again: a stolen token alone cannot take the account.
+
+| Choice | Why |
+| --- | --- |
+| A new password revokes the token and returns another one | every other device is logged out |
+| The email changes only once the link sent to the new address is opened | a typing mistake does not lock the user out, and nobody uses the address of someone else |
+| The old address is warned, without the link | the owner sees a change they did not ask for |
+| The link names the old address and the password in use | it works once, and a new password cancels it |
+| Same page (`/confirm-email`) and same endpoint (`/api/auth/confirm`) as a new account | one screen to write |
+| Refused for an account created with Google or GitHub (`has_password` is false) | it has no password to prove who asks |
+
+Code: `accounts/views.py`, `accounts/confirmation.py`. Tests: `accounts/test_settings.py`.
+
 ## Linking an external identity to a local account
 
 1. The provider identity (`ExternalIdentity`: provider + `sub` or GitHub id) is known: log in to its account.
@@ -66,7 +81,7 @@ An unverified email is never used to link, because it could belong to someone el
 ## AREA token
 
 - One token per user (Django REST Framework `Token`), sent as `Authorization: Bearer <token>`.
-- Deleted on logout and on account deletion. It has no expiry date yet.
+- Deleted on logout and on account deletion, replaced when the password changes. It has no expiry date yet.
 - Mobile stores it with `expo-secure-store`, the web client in `sessionStorage`, cleared when the tab closes.
 
 ## Service subscriptions (delegated access)
