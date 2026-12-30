@@ -32,7 +32,8 @@ Without Docker for the server, start the mail server with `docker compose up -d 
 | --- | --- |
 | `npm run dev` | server (8000) and web (4000) |
 | `npm run mobile` | mobile client with Expo |
-| `npm start` | the whole stack with Docker, without the APK |
+| `npm start` | the whole stack with Docker, without the APK, in the background, then its logs |
+| `npm stop` | stops the stack, the data is kept |
 | `npm run secrets` | replace `.env` with the shared development secrets |
 | `npm run server:migrations` / `server:migrate` | create / apply migrations |
 | `npm run server:test` | server tests |

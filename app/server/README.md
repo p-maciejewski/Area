@@ -36,6 +36,7 @@ Addresses: `/admin` (staff only, see [Administration](#administration)), `/api/d
 | POST | `/api/subscriptions/<service>/callback` | | ends it with `{code, state}` |
 | DELETE | `/api/subscriptions/<service>` | | revokes and deletes |
 | GET | `/about.json` | yes | services, Actions, REActions and parameters |
+| GET | `/api/health` | yes | status of each dependency; 503 when a required one fails, see [health.md](../../docs/architecture/health.md) |
 | GET | `/api/node-types` | | every node type, for the builder |
 | GET, POST | `/api/workflows` | | list, create |
 | GET, PUT, PATCH, DELETE | `/api/workflows/<id>` | | read, replace, change `name` / `enabled`, delete |
@@ -132,4 +133,4 @@ A new service gets its row in **Services** after the next `migrate`.
 
 ## Tests
 
-`npm run server:test`. External services are mocked: no account or network needed. Coverage: accounts (model, API, email confirmation, OAuth flow, one test per attack on the Google `id_token`), services (encrypted tokens, subscription flow, refresh, revocation, GitHub nodes), workflows (models, registry, catalogue, API, validation, engine, hooks, administration).
+`npm run server:test`. External services are mocked: no account or network needed. Coverage: accounts (model, API, email confirmation, OAuth flow, one test per attack on the Google `id_token`), services (encrypted tokens, subscription flow, refresh, revocation, GitHub nodes), workflows (models, registry, catalogue, API, validation, engine, hooks, administration), health (each failure named, bounded in time, nothing leaked).

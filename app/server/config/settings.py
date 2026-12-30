@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     'accounts',
     'services',
     'workflows',
+    'health',
 ]
 
 MIDDLEWARE = [
@@ -115,6 +116,8 @@ DATABASES = {
         "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
         "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+        # Seconds. Without it, connecting to an unreachable host can block for minutes
+        "OPTIONS": {"connect_timeout": 2},
     }
 }
 
@@ -160,12 +163,19 @@ CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/
 
 # Seconds between two checks of the triggers of the enabled workflows (Celery beat)
 HOOK_INTERVAL_SECONDS = int(os.environ.get("HOOK_INTERVAL_SECONDS", "60"))
+# Seconds between two heartbeats, read by the health endpoint
+HEARTBEAT_INTERVAL_SECONDS = 10
 CELERY_BEAT_SCHEDULE = {
     "check-hooks": {
         "task": "workflows.tasks.check_hooks",
         "schedule": HOOK_INTERVAL_SECONDS,
         # A tick that no worker took in time is dropped instead of piling up behind the next ones
         "options": {"expires": HOOK_INTERVAL_SECONDS},
+    },
+    "heartbeat": {
+        "task": "health.tasks.heartbeat",
+        "schedule": HEARTBEAT_INTERVAL_SECONDS,
+        "options": {"expires": HEARTBEAT_INTERVAL_SECONDS},
     },
 }
 

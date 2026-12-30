@@ -1,6 +1,6 @@
 # AREA: core architecture
 
-State on 2026-12-29. The decisions behind it are in [`docs/adr/`](../adr/README.md).
+State on 2026-12-30. The decisions behind it are in [`docs/adr/`](../adr/README.md).
 
 ## Components
 
@@ -15,12 +15,15 @@ flowchart LR
     redis[("Redis<br/>task queue")]
     services["GitHub, Google APIs"]
     mail["SMTP server<br/>Mailpit in development"]
+    health["Health monitor<br/>logs the state of the stack"]
 
     web -- "HTTPS, JSON, Bearer token" --> server
     mobile -- "HTTPS, JSON, Bearer token" --> server
     server --> db
     server -- "OAuth2: subscribe, refresh, revoke" --> services
     server -- "confirmation emails" --> mail
+    server -- "health check, ping of the worker" --> redis
+    health -- "GET /api/health" --> server
     beat --> redis
     redis --> worker
     worker --> db
@@ -34,6 +37,7 @@ Every container is declared in `docker-compose.yml`. The clients only talk to th
 | `accounts` | `app/server/accounts` | local login with email confirmation, Google (OIDC) and GitHub login, API tokens |
 | `services` | `app/server/services` | OAuth2 subscriptions with encrypted tokens; Actions and REActions of each service in `services/nodes/` |
 | `workflows` | `app/server/workflows` | node type registry, workflow API and validation, execution engine, history, `about.json` |
+| `health` | `app/server/health` | status of each dependency on `/api/health`, see [Health checks](#health-checks) |
 | hooks | `app/server/workflows/tasks.py`, then `engine.py` (`handle_event`) | detect events with no client open, run each event once |
 
 ## A workflow run
@@ -60,6 +64,16 @@ sequenceDiagram
 ```
 
 The workflow model, the checks made when a workflow is saved, the substitution of `{{ node.key }}`, the missing value rule and the failure rule are described in the [server README, section "Workflows"](../../app/server/README.md#workflows). Why the engine stops at the first failure and runs each event at most once: [ADR 0004](../adr/0004-workflow-failure-and-delivery.md).
+
+## Health checks
+
+`GET /api/health` checks the database, Redis, the worker, beat, Google and GitHub in parallel, and answers within one second.
+
+- A required dependency that fails (database, Redis, worker, beat) gives a 503 and is named in the answer.
+- A failing provider only gives `degraded`, with a 200: the rest of the product still works.
+- Beat proves that it runs with a heartbeat: a task sent every 10 seconds, that the worker writes in Redis.
+
+Each check, the choices and the limits: [health.md](health.md).
 
 ## Persistence model
 

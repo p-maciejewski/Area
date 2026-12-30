@@ -9,9 +9,10 @@
     "app/shared"
   ],
   "scripts": {
+    "start": "docker compose up --build -d beat db redis server web worker mailpit health && docker compose logs -f --tail=50 server worker health",
+    "stop": "docker compose down",
     "login": "infisical login",
     "secrets": "infisical secrets-manager secrets export --env=dev --format=dotenv --output-file=.env.tmp && mv .env.tmp .env",
-    "start": "docker compose up --build beat db redis server web worker mailpit",
     "dev": "concurrently -n server,web -c blue,green \"npm:server\" \"npm:web\"",
     "server": "npm run manage -- runserver",
     "server:install": "python3 -m venv app/server/.venv && app/server/.venv/bin/pip install -r app/server/requirements.txt",
