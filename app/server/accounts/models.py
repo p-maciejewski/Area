@@ -3,10 +3,33 @@ from django.db import models
 from django.db.models.functions import Lower
 
 
+class Theme(models.TextChoices):
+    LIGHT = "light"
+    DARK = "dark"
+    # Follow the setting of the device
+    SYSTEM = "system"
+
+
+class TextSize(models.TextChoices):
+    SMALL = "small"
+    MEDIUM = "medium"
+    LARGE = "large"
+
+
+class Language(models.TextChoices):
+    ENGLISH = "en"
+    FRENCH = "fr"
+
+
 class User(AbstractUser):
     email = models.EmailField(unique=True)
     # Proved with the link sent by email, or by the identity provider
     email_verified = models.BooleanField(default=False)
+
+    # Preferences, applied by the clients
+    theme = models.CharField(max_length=10, choices=Theme, default=Theme.SYSTEM)
+    text_size = models.CharField(max_length=10, choices=TextSize, default=TextSize.MEDIUM)
+    language = models.CharField(max_length=5, choices=Language, default=Language.ENGLISH)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ("username",)

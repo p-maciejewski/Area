@@ -23,11 +23,14 @@ Addresses: `/admin` (staff only, see [Administration](#administration)), `/api/d
 | Method | Path | Public | What it does |
 | --- | --- | --- | --- |
 | POST | `/api/auth/register` | yes | returns the user and sends the confirmation email, no token |
-| POST | `/api/auth/confirm` | yes | confirms the address with the `{"token"}` of the email, valid 24 hours |
+| POST | `/api/auth/confirm` | yes | confirms the address (new account or new email) with the `{"token"}` of the email, valid 24 hours |
 | POST | `/api/auth/confirm/resend` | yes | sends the email again; always 204 |
 | POST | `/api/auth/login` | yes | returns `{token, user}`; 403 while the address is not confirmed |
 | POST | `/api/auth/logout` | | revokes the token |
-| GET | `/api/auth/me` | | the logged-in user |
+| GET | `/api/auth/me` | | the logged-in user and their preferences |
+| PATCH | `/api/auth/me` | | changes `username`, `theme` (`light`, `dark`, `system`), `text_size` (`small`, `medium`, `large`), `language` (`en`, `fr`): only the fields sent |
+| POST | `/api/auth/password` | | `{current_password, new_password}`; revokes the token and returns `{token, user}` with a new one |
+| POST | `/api/auth/email` | | `{email, password}`; sends a link to the new address, which replaces the old one once opened |
 | POST | `/api/auth/delete` | | deletes the account; confirms with `{"password"}`, or `{"email"}` for accounts without a password |
 | GET | `/api/auth/oauth/<provider>/authorize` | yes | starts a Google or GitHub login |
 | POST | `/api/auth/oauth/<provider>/callback` | yes | ends it with `{code, state}`, returns `{token, user}` |
@@ -133,4 +136,4 @@ A new service gets its row in **Services** after the next `migrate`.
 
 ## Tests
 
-`npm run server:test`. External services are mocked: no account or network needed. Coverage: accounts (model, API, email confirmation, OAuth flow, one test per attack on the Google `id_token`), services (encrypted tokens, subscription flow, refresh, revocation, GitHub nodes), workflows (models, registry, catalogue, API, validation, engine, hooks, administration), health (each failure named, bounded in time, nothing leaked).
+`npm run server:test`. External services are mocked: no account or network needed. Coverage: accounts (model, API, email confirmation, settings, OAuth flow, one test per attack on the Google `id_token`), services (encrypted tokens, subscription flow, refresh, revocation, GitHub nodes), workflows (models, registry, catalogue, API, validation, engine, hooks, administration), health (each failure named, bounded in time, nothing leaked).
