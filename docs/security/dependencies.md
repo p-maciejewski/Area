@@ -21,6 +21,16 @@
 
 **Closed**: `minimatch` via `@expo/fingerprint` (moderate), accepted on 2026-12-09, fixed on 2026-12-29 by an `overrides` entry in the root `package.json` that forces version 11. Remove the entry once Expo asks for a fixed version itself.
 
+## Attack scenario
+
+| | |
+| --- | --- |
+| Claim | a dependency with a known vulnerability cannot be merged without a decision of the team |
+| Attacker | anyone who reads public advisories and finds that AREA uses the vulnerable version |
+| Target | the server, which holds the tokens of the users, and the browser of the users |
+| Action | a pull request adds or keeps the vulnerable version, then the attacker uses the published flaw |
+| Impact without the scan | nobody notices: the flaw reaches `main`, then the product |
+
 ## Reproduce a blocked contribution
 
 ```bash
@@ -34,4 +44,13 @@ Open a pull request to `dev`: **Web dependencies** fails naming `lodash`, and **
 
 **Real case**: on 2026-12-29 the mobile audit blocked on `node-forge` 1.4.4 (high, through Expo). Fixed by updating it to 1.6.0 (commit `6ad8711`).
 
-Recorded run: _add the link here_.
+Recorded run: [mobile audit blocked by `node-forge`, 2026-12-29](https://github.com/p-maciejewski/Area/actions/runs/52487126035).
+
+**Verification**: the same pull request without the vulnerable package passes the three jobs and can be merged. The difference between the two runs shows that the scan, and nothing else, blocked it.
+
+## Limits
+
+- Only published vulnerabilities are found: neither an unknown flaw, nor a malicious package that nobody reported.
+- On the clients, `low` and `moderate` findings appear in the report but do not block.
+- The system packages of the Docker images are not scanned.
+- A finding does not prove that AREA uses the vulnerable function, and accepting one relies on our judgement.
