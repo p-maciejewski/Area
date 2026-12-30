@@ -124,7 +124,7 @@ A new service gets its row in **Services** after the next start of the server, w
 | `DJANGO_SECRET_KEY` | required | secret key, also derives the token encryption key |
 | `DJANGO_DEBUG` | `False` | development only |
 | `POSTGRES_DB`, `_USER`, `_PASSWORD`, `_HOST`, `_PORT` | `area_db`, `area_user`, empty, `localhost`, `5432` | database |
-| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | accepted host names |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | accepted host names. With Docker, `localhost`, `127.0.0.1` and `server` are always added, and the default is `10.0.2.2` (Android emulator) |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:4000` | web origins |
 | `CELERY_BROKER_URL` | `redis://localhost:6379/0` | broker |
 | `HOOK_INTERVAL_SECONDS` | `60` | seconds between two trigger checks |
