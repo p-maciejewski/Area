@@ -44,7 +44,7 @@ sequenceDiagram
     participant Worker
     participant Service as GitHub
     participant DB as PostgreSQL
-    Beat->>Worker: check the hooks of enabled workflows
+    Beat->>Worker: check the hooks of runnable workflows
     Worker->>DB: read HookState (what was already seen)
     Worker->>Service: poll the trigger (new issues)
     Worker->>DB: save the new HookState
@@ -88,6 +88,10 @@ erDiagram
     }
     OAuthState {
         string state UK "single use, 10 minutes"
+    }
+    Service {
+        string name UK "switch of a service, no foreign key"
+        bool enabled
     }
     ServiceSubscription {
         string service
@@ -138,6 +142,7 @@ erDiagram
 | One link per branch of a node | unique (source, branch) |
 | An event runs a workflow once | unique (workflow, event id) on `ProcessedEvent`, inserted before the run |
 | Tokens unreadable in the database | `EncryptedTextField` (Fernet, key derived from the secret key) |
+| A disabled user, service or workflow runs nothing | `runnable_workflows()` in `workflows/tasks.py`, see [ADR 0005](../adr/0005-administration-area.md) |
 | History kept when a node is deleted | `ExecutionStep` keeps the node name, its node link becomes empty |
 | Everything of a user deleted with the account | foreign keys with `CASCADE` |
 

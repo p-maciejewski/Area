@@ -6,7 +6,7 @@ The group has 4 members, so the subject requires a total difficulty of at least 
 | --- | --- | --- | --- | --- |
 | ENG-TEMPLATES | Shareable templates | Software engineering | 3 | PA, Tristan |
 | SEC-GDPR | Personal data compliance | Security | 2 | Pierre |
-| ENG-ADMIN | Administration area | Software engineering | 2 | Tristan |
+| ENG-ADMIN | Administration area | Software engineering | 2 | Pierre |
 | SEC-DEPS | Dependency scanning | Security | 1 | Pierre |
 | SYS-HEALTH | Health checks | Systems | 1 | Pierre |
 | SYS-SECRETS | Secrets management | Systems | 1 | Pierre |

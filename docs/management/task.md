@@ -7,8 +7,8 @@ Plan W1, MVP end of W4, Final end of W8 (assumed). Each task is a GitHub issue. 
 | Member | Main role | Additional features |
 | --- | --- | --- |
 | PA | Workflow engine, server core | ENG-TEMPLATES (back-end), ENG-ADR |
-| Pierre | Authentication, services, hooks, infrastructure | SEC-GDPR, SYS-HEALTH, SEC-DEPS, SYS-SECRETS |
-| Tristan | Web client, builder | ENG-TEMPLATES (web), ENG-ADMIN |
+| Pierre | Authentication, services, hooks, infrastructure | SEC-GDPR, SYS-HEALTH, SEC-DEPS, SYS-SECRETS, ENG-ADMIN (from the Final) |
+| Tristan | Web client, builder | ENG-TEMPLATES (web) |
 | Florian | Mobile client | none |
 
 Every member also implements at least one service.
@@ -102,7 +102,7 @@ At least 5 services, 3 through OAuth2, each with an Action and a REAction, and 1
 | --- | --- | --- | --- | --- |
 | F07 | ENG-TEMPLATES back-end: export format, HMAC signature, validation, atomic import, versioning policy | PA | W5 to W6 | M12 |
 | F08 | ENG-TEMPLATES web: export, import and binding to the user's own subscriptions | Tristan | W6 | F07 |
-| F09 | ENG-ADMIN: disabled services stop their hooks, disabled users refused on every login path, audit of admin actions | Tristan | W5 | M18, M14 |
+| F09 | ENG-ADMIN: disabled services stop their hooks, disabled users refused on every login path, audit of admin actions | Pierre | W5 | M18, M14 |
 | F10 | SEC-GDPR: data inventory, export from the web client, deletion with token revocation, retention task, backup policy | Pierre | W5 to W7 | M10, M13 |
 | F11 | SYS-HEALTH: checks bounded to one second, failing status, no secret or stack trace exposed | Pierre | W5 | M17 |
 | F12 | SEC-DEPS: accepted findings document, Dependabot alerts | Pierre | W6 | M06 |

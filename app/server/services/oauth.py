@@ -24,7 +24,7 @@ from accounts.oauth import (
     start_authorization,
 )
 
-from .models import ServiceSubscription
+from .models import Service, ServiceSubscription
 
 logger = logging.getLogger(__name__)
 
@@ -82,8 +82,15 @@ def _credentials(service):
     return credentials
 
 
+def _refuse_disabled(service):
+    # Not in _credentials: a user must still be able to unsubscribe from a disabled service
+    if Service.objects.filter(name=service, enabled=False).exists():
+        raise OAuthError("This service is disabled.")
+
+
 def build_authorization_url(user, service, redirect_uri):
     """Create a subscription attempt for this user and return the provider URL."""
+    _refuse_disabled(service)
     credentials = _credentials(service)
     return start_authorization(service, SERVICES[service], credentials, redirect_uri, user=user)
 
@@ -102,6 +109,7 @@ def token_fields(tokens):
 
 def subscribe(user, service, code, state):
     """Check the state, exchange the code and store the tokens of the user at this service."""
+    _refuse_disabled(service)
     credentials = _credentials(service)
     attempt = consume_state(service, state, user=user)
     config = SERVICES[service]
