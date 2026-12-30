@@ -82,7 +82,7 @@ Beat cannot be pinged. Every 10 seconds it queues the `heartbeat` task, and the 
 
 ## In Docker
 
-The `health` container calls the endpoint every 5 seconds and writes the state of the stack in its logs when it changes, with a reminder every minute: `docker compose logs -f health`.
+The `health` container calls the endpoint every 5 seconds and writes the state of the stack in its logs only when it changes: `docker compose logs -f health`.
 
 A service that crashes is restarted by Docker (`restart: unless-stopped`). A service that is frozen, or stopped with `docker compose stop`, is only reported.
 

@@ -92,7 +92,7 @@ services:
   worker:
     build: ./app/server
     restart: unless-stopped
-    command: celery -A config worker --loglevel=info
+    command: celery -A config worker --loglevel=info --concurrency=4
     environment: *server-environment
     depends_on:
       db:
@@ -179,9 +179,10 @@ services:
           if [ "$$now" != "$$last" ]; then
             last="$$now"
             code=$${now##* }
-            case "$$code" in
-              200) title="STACK OK" ;;
-              503) title="STACK DOWN" ;;
+            case "$$now" in
+              '{"status":"ok"'*) title="STACK OK" ;;
+              '{"status":"degraded"'*) title="STACK DEGRADED" ;;
+              '{"status":"error"'*) title="STACK DOWN" ;;
               *) title="SERVER NOT ANSWERING" ;;
             esac
             echo "---- $$(date -u +%H:%M:%S) UTC - $$title (HTTP $$code) ----"
