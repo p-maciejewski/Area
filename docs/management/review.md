@@ -29,5 +29,6 @@
 | 2026-12-29 | M08, server side: email confirmation (PR #122), with Mailpit in development | web and mobile screens |
 | 2026-12-29 | proofs of concept removed (PR #123), kept in the `v1` tag | |
 | 2026-12-29 | F09, ENG-ADMIN: moved from Tristan to Pierre, finished on the server | show disabled services in the clients |
+| 2026-12-30 | M17 and F11, SYS-HEALTH: health endpoint, state of the stack in the Docker logs (PR #133) | |
 
 Feature selection: unchanged. Progress: [progress.md](../features/progress.md).
