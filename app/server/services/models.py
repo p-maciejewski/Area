@@ -40,5 +40,5 @@ class ServiceSubscription(models.Model):
         )
 
     def __str__(self):
-        # Never the tokens: this text ends up in logs and in the admin
-        return f"{self.user} -> {self.service}"
+        # Neither the tokens nor the email: this text ends up in the logs and in the audit of the admin
+        return f"user {self.user_id} -> {self.service}"

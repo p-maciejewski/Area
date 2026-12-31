@@ -7,6 +7,7 @@ from rest_framework.authtoken.models import TokenProxy
 
 from workflows.switch import SwitchAdminMixin
 
+from .deletion import delete_account
 from .models import ExternalIdentity, User
 
 # This page shows the login token of every user: an administrator could act as any of them
@@ -51,6 +52,14 @@ class UserAdmin(SwitchAdminMixin, BaseUserAdmin):
 
     def hook_filter(self, obj):
         return {"workflow__owner": obj}
+
+    # Called after Django wrote the deletion in the audit, so that line is anonymized too
+    def delete_model(self, request, obj):
+        delete_account(obj)
+
+    def delete_queryset(self, request, queryset):
+        for user in queryset:
+            delete_account(user)
 
 
 @admin.register(ExternalIdentity)

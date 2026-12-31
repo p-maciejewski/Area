@@ -92,7 +92,7 @@ Same code flow, state and PKCE as the login, with two extra checks: the attempt 
 | --- | --- |
 | Tokens encrypted at rest (Fernet, key derived from `DJANGO_SECRET_KEY`) | `services/fields.py` |
 | Refreshed one minute before expiry, row locked so two workers never refresh together | `services/oauth.py` |
-| Revoked at the provider on unsubscribe, then deleted | `services/oauth.py` |
+| Revoked at the provider on unsubscribe and on account deletion, then deleted | `services/oauth.py` |
 | Never shown in the API, the admin or the logs | `services/admin.py`, serializers |
 
 Details and the provider setup are in [the server README](../../app/server/README.md#provider-setup).

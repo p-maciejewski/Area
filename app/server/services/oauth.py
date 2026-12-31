@@ -177,12 +177,8 @@ def get_access_token(subscription):
     return subscription.access_token
 
 
-def unsubscribe(subscription):
-    """Revoke the tokens at the provider, then delete the subscription.
-
-    The subscription is deleted even when the revocation fails: the user asked to stop sharing
-    their account, and can still revoke the access from the provider settings.
-    """
+def revoke(subscription):
+    """Revoke the tokens at the provider. A failure is only logged: the tokens are deleted next anyway."""
     try:
         credentials = _credentials(subscription.service)
         SERVICES[subscription.service]["revoke"](subscription, credentials)
@@ -191,4 +187,13 @@ def unsubscribe(subscription):
         logger.warning(
             "Could not revoke the %s tokens of user %s", subscription.service, subscription.user_id
         )
+
+
+def unsubscribe(subscription):
+    """Revoke the tokens at the provider, then delete the subscription.
+
+    The subscription is deleted even when the revocation fails: the user asked to stop sharing
+    their account, and can still revoke the access from the provider settings.
+    """
+    revoke(subscription)
     subscription.delete()

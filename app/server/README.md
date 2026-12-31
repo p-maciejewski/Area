@@ -31,7 +31,8 @@ Addresses: `/admin` (staff only, see [Administration](#administration)), `/api/d
 | PATCH | `/api/auth/me` | | changes `username`, `theme` (`light`, `dark`, `system`), `text_size` (`small`, `medium`, `large`), `language` (`en`, `fr`): only the fields sent |
 | POST | `/api/auth/password` | | `{current_password, new_password}`; revokes the token and returns `{token, user}` with a new one |
 | POST | `/api/auth/email` | | `{email, password}`; sends a link to the new address, which replaces the old one once opened |
-| POST | `/api/auth/delete` | | deletes the account; confirms with `{"password"}`, or `{"email"}` for accounts without a password |
+| GET | `/api/auth/export` | | JSON file with everything AREA holds about the user, without the password and the tokens |
+| POST | `/api/auth/delete` | | revokes the subscriptions and deletes the account; confirms with `{"password"}`, or `{"email"}` for accounts without a password |
 | GET | `/api/auth/oauth/<provider>/authorize` | yes | starts a Google or GitHub login |
 | POST | `/api/auth/oauth/<provider>/callback` | yes | ends it with `{code, state}`, returns `{token, user}` |
 | GET | `/api/subscriptions` | | the user's subscriptions |
@@ -128,6 +129,7 @@ A new service gets its row in **Services** after the next start of the server, w
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:4000` | web origins |
 | `CELERY_BROKER_URL` | `redis://localhost:6379/0` | broker |
 | `HOOK_INTERVAL_SECONDS` | `60` | seconds between two trigger checks |
+| `EXECUTION_RETENTION_DAYS` | `30` | days before the history of the runs is deleted, see [personal-data.md](../../docs/security/personal-data.md) |
 | `OAUTH_GOOGLE_*`, `OAUTH_GITHUB_*` | empty | client id and secret; empty disables the provider |
 | `MAIL_HOST`, `MAIL_PORT` | `localhost`, `1025` (`mailpit` with Docker) | SMTP server, without login or TLS |
 | `DEFAULT_FROM_EMAIL` | `AREA <noreply@area.local>` | sender of the emails, not passed by `docker-compose.yml` |
@@ -136,4 +138,4 @@ A new service gets its row in **Services** after the next start of the server, w
 
 ## Tests
 
-`npm run server:test`. External services are mocked: no account or network needed. Coverage: accounts (model, API, email confirmation, settings, OAuth flow, one test per attack on the Google `id_token`), services (encrypted tokens, subscription flow, refresh, revocation, GitHub nodes), workflows (models, registry, catalogue, API, validation, engine, hooks, administration), health (each failure named, bounded in time, nothing leaked).
+`npm run server:test`. External services are mocked: no account or network needed. Coverage: accounts (model, API, email confirmation, settings, export, deletion and retention, OAuth flow, one test per attack on the Google `id_token`), services (encrypted tokens, subscription flow, refresh, revocation, GitHub nodes), workflows (models, registry, catalogue, API, validation, engine, hooks, administration), health (each failure named, bounded in time, nothing leaked).

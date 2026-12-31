@@ -57,3 +57,4 @@ The selection of features did not change: 7 features, 11 points.
 | 2026-12-30 | M17 and F11, SYS-HEALTH: health endpoint, state of the stack in the Docker logs (PR #133, #134) | |
 | 2026-12-30 | account settings, server side: preferences, username, password, email (PR #135) | settings screens |
 | 2026-12-30 | F13, SYS-SECRETS: evidence in [secrets.md](../security/secrets.md) | |
+| 2026-12-31 | F10, SEC-GDPR, server side: inventory, export, deletion with revocation, retention | export and deletion buttons in the web client |
