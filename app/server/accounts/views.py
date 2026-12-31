@@ -1,13 +1,17 @@
 from django.contrib.auth import authenticate, get_user_model
 from django.db import transaction
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .confirmation import confirm, send_change_confirmation, send_confirmation
+from .deletion import delete_account
+from .export import export_account
 from .oauth import OAuthError, build_authorization_url, complete_login
 from .serializers import (
     AuthResponseSerializer,
@@ -235,6 +239,27 @@ class ChangeEmailView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class ExportView(APIView):
+    permission_classes = (IsAuthenticated,)
+    # Always a JSON file, never the HTML page of the API browser
+    renderer_classes = (JSONRenderer,)
+
+    @extend_schema(
+        operation_id="exportAccount",
+        tags=["auth"],
+        responses={200: OpenApiTypes.OBJECT, 401: ErrorSerializer},
+    )
+    def get(self, request):
+        """Everything AREA holds about the user, as a JSON file. No password or token inside."""
+        return Response(
+            export_account(request.user),
+            headers={
+                "Content-Disposition": 'attachment; filename="area-export.json"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+
 class DeleteView(APIView):
     permission_classes = (IsAuthenticated,)
 
@@ -260,8 +285,7 @@ class DeleteView(APIView):
         if not confirmed:
             return Response({"detail": message}, status=status.HTTP_403_FORBIDDEN)
 
-        # Cascades to the token, the external identities and every object owned by the user
-        user.delete()
+        delete_account(user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 class OAuthAuthorizeView(APIView):

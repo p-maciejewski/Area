@@ -177,7 +177,18 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": HEARTBEAT_INTERVAL_SECONDS,
         "options": {"expires": HEARTBEAT_INTERVAL_SECONDS},
     },
+    "purge-old-data": {
+        "task": "accounts.tasks.purge_old_data",
+        # Every hour and not every night: a computer turned off at night would never delete anything
+        "schedule": 3600,
+        "options": {"expires": 3600},
+    },
 }
+
+# Retention of personal data, in days: see docs/security/personal-data.md
+EXECUTION_RETENTION_DAYS = int(os.environ.get("EXECUTION_RETENTION_DAYS", "30"))
+UNCONFIRMED_ACCOUNT_RETENTION_DAYS = 7
+AUDIT_RETENTION_DAYS = 365
 
 CORS_ALLOWED_ORIGINS = os.environ.get(
     "CORS_ALLOWED_ORIGINS", "http://localhost:4000"

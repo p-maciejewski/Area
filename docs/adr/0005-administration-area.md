@@ -46,7 +46,7 @@ Events missed while something is disabled are ignored when it is enabled again. 
 - A new model registered in the admin is editable by default: its limits must be written each time.
 - The clients do not show that a service is disabled: the user only sees the refusal when subscribing.
 - An owner can enable again a workflow that support disabled. Disable the account to prevent it.
-- Deleting a user in the admin does not revoke their tokens at the provider yet (planned with SEC-GDPR).
+- Since 2026-12-31, deleting a user in the admin revokes their tokens and anonymizes the audit, like a deletion by the user: see [personal-data.md](../security/personal-data.md).
 
 To revisit if support grows beyond the team, or needs another language.
 

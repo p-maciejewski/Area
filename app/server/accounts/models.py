@@ -61,7 +61,8 @@ class ExternalIdentity(models.Model):
         )
 
     def __str__(self):
-        return f"{self.provider}:{self.subject}"
+        # Not the subject: this text ends up in the audit of the admin
+        return f"user {self.user_id} at {self.provider}"
 
 
 class OAuthState(models.Model):
