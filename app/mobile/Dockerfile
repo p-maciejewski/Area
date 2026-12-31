@@ -30,14 +30,31 @@ COPY app/mobile/package.json app/mobile/
 COPY app/shared/package.json app/shared/
 RUN npm ci --workspace app/mobile --include-workspace-root=false
 
-COPY app/shared app/shared
-COPY app/mobile app/mobile
-WORKDIR /repo/app/mobile
+# arm64-v8a for phones, x86_64 for emulators. Build only one to save time:
+# docker compose build --build-arg ANDROID_ABIS=arm64-v8a mobile
+ARG ANDROID_ABIS=x86_64,arm64-v8a
 
-# Generate the native Android project from app.json, then build a release APK.
-# Only two ABIs: x86_64 for emulators, arm64-v8a for phones (halves the build time)
-RUN npx expo prebuild --platform android --clean --no-install \
+# Everything but our screens first, with an empty screen in their place: this slow layer
+# is only rebuilt when the packages, app.json or the assets change.
+# Four cores at most: one C++ compiler per core can fill the memory of WSL2.
+COPY app/mobile/app.json app/mobile/
+COPY app/mobile/assets app/mobile/assets
+WORKDIR /repo/app/mobile
+RUN --mount=type=cache,target=/root/.gradle \
+    mkdir -p src/app && echo 'export default () => null;' > src/app/index.js \
+ && npx expo prebuild --platform android --clean --no-install \
  && cd android \
- && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64,arm64-v8a
+ && taskset -c 0-3 ./gradlew assembleRelease --no-daemon --max-workers=2 \
+      -PreactNativeArchitectures=$ANDROID_ABIS \
+ && rm -rf ../src
+
+# Then our sources: only the JavaScript is bundled again.
+# --rerun because Gradle does not see the changes made in app/shared
+COPY app/shared /repo/app/shared
+COPY app/mobile /repo/app/mobile
+RUN --mount=type=cache,target=/root/.gradle \
+    cd android \
+ && taskset -c 0-3 ./gradlew :app:createBundleReleaseJsAndAssets --rerun assembleRelease \
+      --no-daemon --max-workers=2 -PreactNativeArchitectures=$ANDROID_ABIS
 
 CMD ["sh", "-c", "cp android/app/build/outputs/apk/release/app-release.apk /apk/client.apk && echo 'APK ready: /apk/client.apk'"]
