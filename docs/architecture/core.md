@@ -75,6 +75,16 @@ The workflow model, the checks made when a workflow is saved, the substitution o
 
 Each check, the choices and the limits: [health.md](health.md).
 
+## Life of the personal data
+
+| Step | What happens | Where |
+| --- | --- | --- |
+| Export | `GET /api/auth/export` returns everything held about the user in one JSON file, without the password and the tokens | `accounts/export.py` |
+| Retention | beat deletes every hour the runs older than 30 days, the accounts never confirmed and the expired attempts | `accounts/tasks.py` |
+| Deletion | the tokens are revoked at the services, the audit is anonymized, then the user and everything they own are deleted | `accounts/deletion.py` |
+
+The API and the admin delete an account through the same function, so neither can forget a step. Inventory and periods: [personal-data.md](../security/personal-data.md).
+
 ## Persistence model
 
 ```mermaid

@@ -1,5 +1,14 @@
 # Personal data (SEC-GDPR)
 
+| Criterion of the subject | Where to see it |
+| --- | --- |
+| Inventory: purpose, location, retention | [Inventory](#inventory) |
+| Export from the web client, machine readable | [Export](#export); the button in the web client is still to be written |
+| Deletion leaves nothing beyond what is documented | [Deletion](#deletion) |
+| Deletion revokes or destroys the tokens of the services | [Deletion](#deletion) |
+| Retention of the runs, stated and enforced | [Retention](#retention) |
+| What deletion means for backups | [Backups](#backups) |
+
 What AREA knows about its users, why, where and for how long, and how a user exports or deletes it without a developer.
 
 ## Inventory
@@ -68,31 +77,7 @@ AREA makes no backup of the database by itself. Rule for whoever makes one (`pg_
 
 ## Evidence
 
-**Claim**: a deleted account leaves no personal data in the database, and AREA loses its access to the services.
-
-**Attack scenario**: someone obtains a dump of the database after a user deleted their account. Without the protection, they read who the user was, what their workflows processed, and tokens that still open their GitHub or Gmail account once decrypted.
-
-**What we observed before the protection** (2026-12-31, commit `9ba5a52`): after `POST /api/auth/delete`, the email was still in the audit of the admin if an administrator had acted on the account, and no revocation was sent to the services.
-
-**Reproduction**, with an account that has a subscription and that an administrator disabled then enabled again:
-
-```bash
-# Every table that contains a text, whatever the column
-search() {
-  docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" --data-only --inserts "$POSTGRES_DB"' | grep -i -- "$1" | grep -oE 'INTO [a-z_.]+' | sort | uniq -c
-}
-search alice@example.com      # several tables
-# Delete the account in the client, or with the request auth/Delete of Bruno
-search alice@example.com      # nothing
-```
-
-Then check at the service that the access is gone: GitHub, **Settings > Applications > Authorized OAuth Apps**; Google, **Security > Third-party connections**.
-
-**Verification**: `accounts/test_gdpr.py` fills every table for two users, checks that the search finds the first one, deletes the account, and checks that no table contains it any more while the other user is intact.
-
-| Date | Commit | Result |
-| --- | --- | --- |
-| _to do_ | | |
+The attack scenario, how to replay it and what we observed: [gdpr-evidence.md](gdpr-evidence.md).
 
 ## Limits
 
