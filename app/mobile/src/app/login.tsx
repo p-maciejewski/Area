@@ -6,21 +6,23 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   useColorScheme,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AuthColors } from '@/constants/theme';
-import { ApiError, login } from '@/lib/api';
+import { Text, TextInput } from '@/components/text';
+import { AuthColors, TitleFont } from '@/constants/theme';
+import { login } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { errorText } from '@/lib/i18n';
 import { loginWithProvider } from '@/lib/oauth';
+import { usePreferences } from '@/lib/preferences';
 
 export default function LoginScreen() {
   const router = useRouter();
   const { signIn } = useAuth();
+  const { t, language } = usePreferences();
   const scheme = useColorScheme() ?? 'light';
   const c = AuthColors[scheme];
 
@@ -36,7 +38,7 @@ export default function LoginScreen() {
       const { token } = await login(email.trim(), password);
       await signIn(token); // the route guard then redirects to the tabs
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : String(e));
+      setError(errorText(e, t, language));
     } finally {
       setBusy(null);
     }
@@ -49,7 +51,7 @@ export default function LoginScreen() {
       // Opens the provider page; the /auth/callback route finishes sign-in.
       await loginWithProvider(provider);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : String(e));
+      setError(errorText(e, t, language));
     } finally {
       setBusy(null);
     }
@@ -63,13 +65,14 @@ export default function LoginScreen() {
         <View style={styles.center}>
           <View style={styles.card}>
             <Text style={[styles.brand, { color: c.textHeading }]}>AREA</Text>
-            <Text style={[styles.subtitle, { color: c.text }]}>Log in to your account</Text>
+            <Text style={[styles.subtitle, { color: c.text }]}>{t('loginSubtitle')}</Text>
 
-            {error ? <Text style={[styles.error, { color: c.danger }]}>{error}</Text> : null}
+            {error ? <Text accessibilityRole="alert" style={[styles.error, { color: c.danger }]}>{error}</Text> : null}
 
             <TextInput
-              style={[styles.input, { borderColor: c.border, color: c.textHeading }]}
-              placeholder="Email"
+              style={[styles.input, { borderColor: c.control, color: c.textHeading }]}
+              accessibilityLabel={t('email')}
+              placeholder={t('email')}
               placeholderTextColor={c.text}
               autoCapitalize="none"
               autoComplete="email"
@@ -78,8 +81,9 @@ export default function LoginScreen() {
               onChangeText={setEmail}
             />
             <TextInput
-              style={[styles.input, { borderColor: c.border, color: c.textHeading }]}
-              placeholder="Password"
+              style={[styles.input, { borderColor: c.control, color: c.textHeading }]}
+              accessibilityLabel={t('password')}
+              placeholder={t('password')}
               placeholderTextColor={c.text}
               secureTextEntry
               value={password}
@@ -91,50 +95,50 @@ export default function LoginScreen() {
               disabled={busy !== null}
               onPress={runLogin}>
               {busy === 'email' ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={c.onAccent} />
               ) : (
-                <Text style={styles.primaryText}>Log in</Text>
+                <Text style={[styles.primaryText, { color: c.onAccent }]}>{t('logIn')}</Text>
               )}
             </Pressable>
 
             <View style={styles.dividerRow}>
               <View style={[styles.line, { backgroundColor: c.border }]} />
-              <Text style={[styles.dividerText, { color: c.text }]}>or</Text>
+              <Text style={[styles.dividerText, { color: c.text }]}>{t('or')}</Text>
               <View style={[styles.line, { backgroundColor: c.border }]} />
             </View>
 
             <Pressable
-              style={[styles.social, { borderColor: c.border }]}
+              style={[styles.social, { borderColor: c.control }]}
               disabled={busy !== null}
               onPress={() => runOAuth('google')}>
               {busy === 'google' ? (
                 <ActivityIndicator color={c.textHeading} />
               ) : (
                 <Text style={[styles.socialText, { color: c.textHeading }]}>
-                  Continue with Google
+                  {t('continueWith', { provider: 'Google' })}
                 </Text>
               )}
             </Pressable>
 
             <Pressable
-              style={[styles.social, { borderColor: c.border }]}
+              style={[styles.social, { borderColor: c.control }]}
               disabled={busy !== null}
               onPress={() => runOAuth('github')}>
               {busy === 'github' ? (
                 <ActivityIndicator color={c.textHeading} />
               ) : (
                 <Text style={[styles.socialText, { color: c.textHeading }]}>
-                  Continue with GitHub
+                  {t('continueWith', { provider: 'GitHub' })}
                 </Text>
               )}
             </Pressable>
 
             <Pressable onPress={() => router.push('/register')}>
-              <Text style={[styles.link, { color: c.accent }]}>No account yet? Sign up</Text>
+              <Text style={[styles.link, { color: c.accent }]}>{t('noAccount')}</Text>
             </Pressable>
 
             <Pressable onPress={() => router.push('/server')}>
-              <Text style={[styles.link, { color: c.text }]}>Server settings</Text>
+              <Text style={[styles.link, { color: c.text }]}>{t('serverSettings')}</Text>
             </Pressable>
           </View>
         </View>
@@ -148,7 +152,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', paddingHorizontal: 24 },
   card: { width: '100%', maxWidth: 400, alignSelf: 'center', gap: 14 },
-  brand: { fontSize: 34, fontWeight: '800', textAlign: 'center', letterSpacing: 1 },
+  brand: { fontFamily: TitleFont, fontSize: 34, textAlign: 'center', letterSpacing: 1 },
   subtitle: { fontSize: 16, textAlign: 'center', marginBottom: 8 },
   error: { fontSize: 14, textAlign: 'center' },
   input: {
@@ -159,7 +163,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   primary: { borderRadius: 10, paddingVertical: 14, alignItems: 'center', marginTop: 4 },
-  primaryText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  primaryText: { fontSize: 16, fontWeight: '600' },
   dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 4 },
   line: { flex: 1, height: 1 },
   dividerText: { fontSize: 14 },

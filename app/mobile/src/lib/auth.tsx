@@ -1,12 +1,16 @@
 // Auth state + route guard. Loads the server address and token once, then redirects:
 // no token -> /login, token while on an auth screen -> /(tabs).
 import { useRootNavigationState, useRouter, useSegments } from 'expo-router';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
-import { clearToken, getToken, loadServerUrl, saveToken } from './api';
+import { ApiError, clearToken, getMe, getToken, loadServerUrl, saveToken, type User } from './api';
+import { usePreferences } from './preferences';
 
 type AuthState = {
   token: string | null;
+  // Null until the server answered
+  user: User | null;
+  setUser: (user: User) => void;
   ready: boolean;
   signIn: (token: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -27,7 +31,9 @@ const PUBLIC_SCREENS = ['login', 'register', 'server', 'auth'];
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
+  const { applyPreferences } = usePreferences();
 
   useEffect(() => {
     (async () => {
@@ -39,20 +45,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
   }, []);
 
-  const signIn = async (value: string) => {
+  const signIn = useCallback(async (value: string) => {
     await saveToken(value);
     setToken(value);
-  };
+  }, []);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     await clearToken();
     setToken(null);
-  };
+    setUser(null);
+  }, []);
+
+  // Load the account at start and after a login, and apply the preferences it holds
+  useEffect(() => {
+    if (!token) {
+      return;
+    }
+    let current = true;
+    getMe(token)
+      .then((account) => {
+        if (current) {
+          setUser(account);
+          applyPreferences(account);
+        }
+      })
+      .catch((error: unknown) => {
+        // Without network, the app keeps the preferences saved on the phone
+        if (current && error instanceof ApiError && error.status === 401) {
+          void signOut();
+        }
+      });
+    return () => {
+      current = false;
+    };
+  }, [token, applyPreferences, signOut]);
 
   useProtectedRoute(token, ready);
 
   return (
-    <AuthContext.Provider value={{ token, ready, signIn, signOut }}>
+    <AuthContext.Provider value={{ token, user, setUser, ready, signIn, signOut }}>
       {children}
     </AuthContext.Provider>
   );
