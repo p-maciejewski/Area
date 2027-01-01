@@ -31,6 +31,7 @@ Team members get the shared development values from Infisical instead of filling
 | `npm run server:test` / `server:lint` | server tests / ruff |
 | `npm run web` | web client reloaded at each change. Run `docker compose stop web` first: both use port 4000 |
 | `npm run mobile` | mobile client with Expo |
+| `npm run mobile:apk` | builds the APK for an emulator, needed to test Google and GitHub, see the [mobile README](../app/mobile/README.md#expo-go-or-apk) |
 | `npm run lint` | lints everything |
 | `npm run check` | lint, server tests, web build and mobile types: run it before a pull request |
 
