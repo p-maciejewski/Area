@@ -1,8 +1,8 @@
 # ADR 0006: how the mobile app connects and stays up to date
 
 - **Date**: 2027-01-01
-- **Status**: proposed
-- **Author**: TODO
+- **Status**: accepted
+- **Author**: Pierre
 
 ## Why it deserves a record
 
@@ -64,5 +64,5 @@ To revisit once the product has a domain with HTTPS: option C would remove the b
 
 - `services/test_oauth.py`, `test_mobile_app_gets_the_code_through_the_web_client`: the provider gets the web address at both steps, and an unknown `mobile://` address is refused.
 - Tried on the emulator on 2027-01-01: GitHub refused the address until it was registered; a direct redirection from nginx to `mobile://` left a blank page, replaced by the page with a button.
-- Complete connection of GitHub with the APK: TODO (date, device, result).
+- With the APK on the emulator (Android 17, x86_64), 2027-01-01: the user logs in and connects the GitHub service.
 - Only option A was built. The others were compared on paper.

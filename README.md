@@ -20,7 +20,7 @@ docker compose exec server python manage.py createsuperuser   # optional
 
 A new account must be confirmed with the link received by email: open it in Mailpit.
 
-The first APK build takes 10 to 30 minutes. Skip it with `--scale mobile=0`. Install it with `adb install -r client.apk`.
+The first APK build takes 10 to 30 minutes. Skip it with `--scale mobile=0`. Install it with `adb install -r client.apk`. Google and GitHub on the emulator: [mobile README](app/mobile/README.md#expo-go-or-apk).
 
 ## Run for development
 

@@ -1,6 +1,6 @@
 # AREA: core architecture
 
-State on 2026-12-30. The decisions behind it are in [`docs/adr/`](../adr/README.md).
+State on 2027-01-01. The decisions behind it are in [`docs/adr/`](../adr/README.md).
 
 ## Components
 
@@ -30,7 +30,7 @@ flowchart LR
     worker -- "poll Actions, run REActions" --> services
 ```
 
-Every container is declared in `docker-compose.yml`. The clients only talk to the server, through the API described in OpenAPI (`/api/schema`, Swagger UI on `/api/docs`); all business rules live on the server.
+Every container is declared in `docker-compose.yml`. The clients only talk to the server, through the API described in OpenAPI (`/api/schema`, Swagger UI on `/api/docs`); all business rules live on the server. One exception: Google and GitHub return to the mobile app through a page of the web client, see [mobile.md](mobile.md).
 
 | Part | Where | Role |
 | --- | --- | --- |

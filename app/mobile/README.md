@@ -34,9 +34,8 @@ Server address: `http://10.0.2.2:8000` on the emulator, `http://<computer IP>:80
 | `mobile://` links | no | yes |
 
 ```bash
-# Emulator only, faster
-docker compose build --build-arg ANDROID_ABIS=x86_64 mobile
-docker compose up mobile          # wait for "APK ready"
+# Emulator only, faster. Wait for "APK ready"
+npm run mobile:apk
 # Emulators and phones: the version to deliver
 docker compose up --build mobile
 ```
