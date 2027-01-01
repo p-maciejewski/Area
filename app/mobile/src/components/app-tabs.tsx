@@ -1,32 +1,33 @@
 import { NativeTabs } from 'expo-router/native-tabs';
-import { useColorScheme } from 'react-native';
 
-import { Colors } from '@/constants/theme';
+import { useAuthColors } from '@/components/form';
+import { tabIcons } from '@/components/tab-icons';
+import { usePreferences } from '@/lib/preferences';
 
+const TABS = [
+  { name: 'index', text: 'home' },
+  { name: 'workflows', text: 'workflows' },
+  { name: 'settings', text: 'settings' },
+] as const;
+
+// Icons only. The hidden labels are still read by screen readers.
 export default function AppTabs() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const { t } = usePreferences();
+  const c = useAuthColors();
 
   return (
     <NativeTabs
-      backgroundColor={colors.background}
-      indicatorColor={colors.backgroundElement}
-      labelStyle={{ selected: { color: colors.text } }}>
-      <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Workflows</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/home.png')}
-          renderingMode="template"
-        />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="settings">
-        <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/explore.png')}
-          renderingMode="template"
-        />
-      </NativeTabs.Trigger>
+      backgroundColor={c.surface}
+      iconColor={{ default: c.text, selected: c.textHeading }}
+      rippleColor={c.border}
+      labelVisibilityMode="unlabeled"
+      disableIndicator>
+      {TABS.map(({ name, text }) => (
+        <NativeTabs.Trigger key={name} name={name}>
+          <NativeTabs.Trigger.Label hidden>{t(text)}</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon src={tabIcons[text]} renderingMode="template" />
+        </NativeTabs.Trigger>
+      ))}
     </NativeTabs>
   );
 }
