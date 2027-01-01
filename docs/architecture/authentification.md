@@ -28,6 +28,8 @@ sequenceDiagram
     S-->>C: AREA token
 ```
 
+The mobile app asks for `mobile://...`, an address that providers refuse. The server gives them `WEB_URL/mobile/...` instead, and the web client (`app/web/nginx.conf`) forwards the code to the app. The code alone is useless: the PKCE verifier and the client secret stay on the server.
+
 What the server checks on every callback:
 
 - `redirect_uri` is in `OAUTH_ALLOWED_REDIRECT_URIS`;

@@ -50,8 +50,10 @@ Login, account linking and token handling: [authentification.md](../../docs/arch
 
 ## Provider setup
 
-- **Google**: an OAuth client "Web application" in [Google Cloud](https://console.cloud.google.com/auth/clients), redirect URIs `http://localhost:4000/auth/callback/google` and `/services/callback/google`; enable the Gmail API, add the `gmail.readonly` and `gmail.send` scopes, and the testers while in "Testing".
-- **GitHub**: an [OAuth App](https://github.com/settings/developers) with callback `http://localhost:4000` (covers login and subscription). Scope `repo`.
+- **Google**: an OAuth client "Web application" in [Google Cloud](https://console.cloud.google.com/auth/clients), redirect URIs `http://localhost:4000/auth/callback/google`, `/services/callback/google`, `/mobile/auth/callback` and `/mobile/services/callback/google`; enable the Gmail API, add the `gmail.readonly` and `gmail.send` scopes, and the testers while in "Testing".
+- **GitHub**: an [OAuth App](https://github.com/settings/developers) with callback `http://localhost:4000` (covers login and subscription, web and mobile). Scope `repo`.
+
+Google and GitHub send the code of the mobile app to `WEB_URL/mobile/...`: the web client forwards it to `mobile://...`.
 
 Client ids and secrets go in `.env`; a provider without a client id is disabled. Bruno requests to try both flows: `api/Area/auth` and `api/Area/subscriptions`.
 
@@ -133,7 +135,7 @@ A new service gets its row in **Services** after the next start of the server, w
 | `OAUTH_GOOGLE_*`, `OAUTH_GITHUB_*` | empty | client id and secret; empty disables the provider |
 | `MAIL_HOST`, `MAIL_PORT` | `localhost`, `1025` (`mailpit` with Docker) | SMTP server, without login or TLS |
 | `DEFAULT_FROM_EMAIL` | `AREA <noreply@area.local>` | sender of the emails, not passed by `docker-compose.yml` |
-| `WEB_URL` | `http://localhost:4000` | web client address in the emails; a phone needs the address of the computer |
+| `WEB_URL` | `http://localhost:4000` | web client address in the emails and in the OAuth flow of the mobile app; a phone needs the address of the computer |
 | `OAUTH_ALLOWED_REDIRECT_URIS` | the local login and subscription pages | client pages allowed to receive a code |
 
 ## Tests

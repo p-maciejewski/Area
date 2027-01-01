@@ -145,6 +145,8 @@ export function Choice<T extends string>(props: {
 export function EditableRow(props: {
   label: string;
   value?: string;
+  // Text that opens the form, "Change" by default
+  action?: string;
   open: boolean;
   onToggle: () => void;
   message?: ReactNode;
@@ -166,7 +168,7 @@ export function EditableRow(props: {
           {props.value ? <Text style={[styles.rowValue, { color: c.text }]}>{props.value}</Text> : null}
         </View>
         <Text style={[styles.rowAction, { color: c.accent }]}>
-          {props.open ? t('cancel') : t('change')}
+          {props.open ? t('cancel') : (props.action ?? t('change'))}
         </Text>
       </Pressable>
       {props.open ? <View style={styles.rowForm}>{props.children}</View> : null}

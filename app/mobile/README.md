@@ -1,6 +1,6 @@
 # AREA mobile client
 
-Android client, React Native with Expo Router. Registration, login, then three tabs at the bottom of the screen: the home with the latest executions, the list of workflows with a switch to enable or disable each one and their history, and the settings: theme, text size, language, username, email, password and server address. Building workflows is web only.
+Android client, React Native with Expo Router. Registration, login, then three tabs at the bottom of the screen: the home with the latest executions, the list of workflows with a switch to enable or disable each one and their history, and the settings: theme, text size, language, username, email, password, connected services and server address. Building workflows is web only.
 
 The server must be running: `npm start`.
 
@@ -24,3 +24,7 @@ The preferences belong to the account (`/api/auth/me`), so every device gets the
 ## Server address
 
 Server address: `http://10.0.2.2:8000` on the emulator, `http://<computer IP>:8000` on a phone (add that IP to `DJANGO_ALLOWED_HOSTS` in `.env`, after `10.0.2.2` and a comma, then run `npm start`). Add dependencies with `npx expo install <package>` from `app/mobile`.
+
+## Google and GitHub
+
+Log in and connect a service with the built app, not Expo Go, which cannot open `mobile://`. The provider returns to `http://localhost:4000`, which is the computer: forward that port to the emulator or the USB phone with `adb reverse tcp:4000 tcp:4000`, again after each start of the device.

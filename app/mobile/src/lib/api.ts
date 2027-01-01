@@ -1,5 +1,5 @@
 // API client for the AREA server. The base URL is user-configurable (see settings).
-import type { Workflow, WorkflowExecution } from '@area/shared';
+import type { NodeType, ServiceSubscription, Workflow, WorkflowExecution } from '@area/shared';
 import * as SecureStore from 'expo-secure-store';
 
 import type { Preferences } from './preferences';
@@ -178,6 +178,38 @@ export function oauthCallback(provider: 'google' | 'github', code: string, state
   return request<AuthResponse>(`/api/auth/oauth/${provider}/callback`, {
     method: 'POST',
     body: JSON.stringify({ code, state }),
+  });
+}
+
+// ----- Services the user connects to AREA -----
+export function listNodeTypes(token: string) {
+  return request<NodeType[]>('/api/node-types', { headers: authHeaders(token) });
+}
+
+export function listSubscriptions(token: string) {
+  return request<ServiceSubscription[]>('/api/subscriptions', { headers: authHeaders(token) });
+}
+
+export function subscriptionAuthorize(token: string, service: string, redirectUri: string) {
+  const query = new URLSearchParams({ redirect_uri: redirectUri }).toString();
+  return request<{ authorization_url: string; state: string }>(
+    `/api/subscriptions/${encodeURIComponent(service)}/authorize?${query}`,
+    { headers: authHeaders(token) },
+  );
+}
+
+export function subscriptionCallback(token: string, service: string, code: string, state: string) {
+  return request<ServiceSubscription>(`/api/subscriptions/${encodeURIComponent(service)}/callback`, {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: JSON.stringify({ code, state }),
+  });
+}
+
+export function deleteSubscription(token: string, service: string) {
+  return request<void>(`/api/subscriptions/${encodeURIComponent(service)}`, {
+    method: 'DELETE',
+    headers: authHeaders(token),
   });
 }
 

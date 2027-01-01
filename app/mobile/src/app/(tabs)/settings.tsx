@@ -13,6 +13,7 @@ import {
   SubmitButton,
   useAuthColors,
 } from '@/components/form';
+import { ServicesSettings } from '@/components/services-settings';
 import { Text } from '@/components/text';
 import { AuthColors, TitleFont } from '@/constants/theme';
 import { getDefaultServerUrl, getServerUrl, pingServer, setServerUrl, updateSettings } from '@/lib/api';
@@ -180,6 +181,10 @@ export default function SettingsTab() {
         <View style={styles.group}>
           <SectionTitle>{t('account')}</SectionTitle>
           <AccountSettings />
+        </View>
+        <View style={styles.group}>
+          <SectionTitle>{t('services')}</SectionTitle>
+          <ServicesSettings />
         </View>
         <View style={styles.group}>
           <SectionTitle>{t('connection')}</SectionTitle>
