@@ -18,8 +18,8 @@ export default defineConfig([
       globals: { ...globals.browser, __DEV__: 'readonly' },
     },
     rules: {
-      // React Native loads images with require()
-      '@typescript-eslint/no-require-imports': ['error', { allow: ['\\.(png|jpg|jpeg|webp|gif)$'] }],
+      // React Native loads images and fonts with require()
+      '@typescript-eslint/no-require-imports': ['error', { allow: ['\\.(png|jpg|jpeg|webp|gif|ttf)$'] }],
     },
   },
 ])

@@ -64,22 +64,32 @@ export const Spacing = {
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
 
-// Values mirror app/web/src/index.css so the login/register screens match the web theme.
+// Oswald, the title font of the web client, loaded in app/_layout.tsx
+export const TitleFont = 'Oswald';
+
+// Same indigo and greys as the dashboard of the web client. Every pair of text and background
+// has a contrast of 4.5 at least, and `control` (outline of what can be touched) 3 at least.
 export const AuthColors = {
   light: {
-    text: '#6b6375',
-    textHeading: '#08060d',
-    bg: '#ffffff',
-    border: '#e5e4e7',
-    accent: '#aa3bff',
-    danger: '#e5484d',
+    text: '#5c5e66',
+    textHeading: '#1e1f22',
+    bg: '#f2f3f5',
+    surface: '#ffffff',
+    border: '#d4d7dc',
+    control: '#80848e',
+    accent: '#4752c4',
+    onAccent: '#ffffff',
+    danger: '#b3261e',
   },
   dark: {
-    text: '#9ca3af',
-    textHeading: '#f3f4f6',
-    bg: '#16171d',
-    border: '#2e303a',
-    accent: '#c084fc',
-    danger: '#ff6369',
+    text: '#b5bac1',
+    textHeading: '#f2f3f5',
+    bg: '#1e1f22',
+    surface: '#2b2d31',
+    border: '#3f4147',
+    control: '#80848e',
+    accent: '#949cf7',
+    onAccent: '#1e1f22',
+    danger: '#ff9c96',
   },
 } as const;

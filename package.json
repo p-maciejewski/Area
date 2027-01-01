@@ -10,7 +10,7 @@
   ],
   "scripts": {
     "start": "docker compose up --build -d beat db redis server web worker mailpit health && docker compose logs -f --tail=50 server worker health",
-    "mobile:apk": "docker compose build --build-arg ANDROID_ABIS=arm64-v8a mobile && docker compose run --rm mobile",
+    "mobile:apk": "docker compose build --build-arg ANDROID_ABIS=x86_64 mobile && docker compose run --rm mobile",
     "mobile:run": "docker compose up",
     "stop": "docker compose down",
     "login": "infisical login",

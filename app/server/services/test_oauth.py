@@ -70,6 +70,18 @@ class SubscriptionFlowTests(APITestCase):
         with override_settings(OAUTH_PROVIDERS={}):
             self.assertEqual(self.start().status_code, 400)
 
+    def test_mobile_app_gets_the_code_through_the_web_client(self):
+        mobile, relay = "mobile://services/callback/google", "https://area.test/mobile/services/callback/google"
+        with override_settings(OAUTH_ALLOWED_REDIRECT_URIS=[mobile], WEB_URL="https://area.test"):
+            response = self.start(redirect_uri=mobile)
+            query = parse_qs(urlparse(response.data["authorization_url"]).query)
+            self.assertEqual(query["redirect_uri"], [relay])
+            # The provider compares both addresses: the exchange must send the same one
+            response, post = self.callback(response.data["state"])
+            self.assertEqual(response.status_code, 201)
+            self.assertEqual(post.call_args.kwargs["data"]["redirect_uri"], relay)
+            self.assertEqual(self.start(redirect_uri="mobile://evil").status_code, 400)
+
     def test_callback_stores_the_tokens_and_never_returns_them(self):
         response, post = self.callback(self.start().data["state"])
         self.assertEqual(response.status_code, 201)

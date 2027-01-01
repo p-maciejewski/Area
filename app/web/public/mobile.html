@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>AREA</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 24px; box-sizing: border-box; background: #1e1f22; color: #f2f3f5; font: 18px/1.5 system-ui, sans-serif; text-align: center; }
+      p { margin: 0; }
+      a { padding: 14px 28px; border-radius: 6px; background: #949cf7; color: #1e1f22; font-weight: 600; text-decoration: none; }
+      a:focus-visible { outline: 3px solid #f2f3f5; outline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <p id="text">One last step: go back to the app.</p>
+    <a id="open" href="#">Open AREA</a>
+    <script>
+      // Opened by Google or GitHub with a code for the mobile app (see nginx.conf).
+      // Chrome only opens an app after a tap when the provider redirected without one: hence the button.
+      const target = 'mobile://' + location.pathname.replace('/mobile/', '') + location.search
+      const link = document.getElementById('open')
+      link.href = target
+      if (navigator.language.startsWith('fr')) {
+        document.documentElement.lang = 'fr'
+        document.getElementById('text').textContent = 'Dernière étape : retourne dans l’application.'
+        link.textContent = 'Ouvrir AREA'
+      }
+      location.replace(target)
+    </script>
+  </body>
+</html>

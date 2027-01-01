@@ -27,6 +27,8 @@ User = get_user_model()
 
 STATE_LIFETIME = timedelta(minutes=10)
 HTTP_TIMEOUT = 10
+# Scheme of the mobile app, in app/mobile/app.json
+MOBILE_SCHEME = "mobile://"
 
 
 class OAuthError(Exception):
@@ -65,6 +67,17 @@ def _pkce_pair():
     return verifier, challenge
 
 
+def provider_redirect(redirect_uri):
+    """Address given to the provider for this client page.
+
+    Providers refuse the address of an app (mobile://): they send the code to the web client,
+    which forwards it to the app (app/web/public/mobile.html).
+    """
+    if redirect_uri.startswith(MOBILE_SCHEME):
+        return f"{settings.WEB_URL}/mobile/{redirect_uri.removeprefix(MOBILE_SCHEME)}"
+    return redirect_uri
+
+
 def start_authorization(provider, config, credentials, redirect_uri, user=None, nonce=""):
     """Create an authorization attempt and return the provider URL to send the user to.
 
@@ -72,6 +85,7 @@ def start_authorization(provider, config, credentials, redirect_uri, user=None, 
     """
     if redirect_uri not in settings.OAUTH_ALLOWED_REDIRECT_URIS:
         raise OAuthError("This redirect address is not allowed.")
+    redirect_uri = provider_redirect(redirect_uri)
 
     verifier, challenge = _pkce_pair()
     state = secrets.token_urlsafe(32)

@@ -1,126 +1,224 @@
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  useColorScheme,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text as NativeText, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AuthColors } from '@/constants/theme';
-import { getDefaultServerUrl, getServerUrl, pingServer, setServerUrl } from '@/lib/api';
+import { AccountSettings } from '@/components/account-settings';
+import { AreaPreview } from '@/components/area-preview';
+import {
+  Choice,
+  EditableRow,
+  Field,
+  Message,
+  SectionTitle,
+  SubmitButton,
+  useAuthColors,
+} from '@/components/form';
+import { ServicesSettings } from '@/components/services-settings';
+import { Text } from '@/components/text';
+import { AuthColors, TitleFont } from '@/constants/theme';
+import { getDefaultServerUrl, getServerUrl, pingServer, setServerUrl, updateSettings } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { errorText } from '@/lib/i18n';
+import { SCALES, usePreferences, type Preferences } from '@/lib/preferences';
 
-export default function SettingsTab() {
-  const { signOut } = useAuth();
-  const scheme = useColorScheme() ?? 'light';
-  const c = AuthColors[scheme];
+// Half of a tile per theme: "system" shows both
+function ThemeSample({ themes }: { themes: ('light' | 'dark')[] }) {
+  return (
+    <View style={styles.sample}>
+      {themes.map((theme) => (
+        <View key={theme} style={[styles.sampleHalf, { backgroundColor: AuthColors[theme].bg }]}>
+          <View style={[styles.sampleLine, { backgroundColor: AuthColors[theme].textHeading }]} />
+          <View style={[styles.sampleLine, styles.sampleShort, { backgroundColor: AuthColors[theme].accent }]} />
+        </View>
+      ))}
+    </View>
+  );
+}
 
-  const [url, setUrl] = useState(getServerUrl());
-  const [status, setStatus] = useState<null | 'ok' | 'ko'>(null);
+// A letter at the real size, whatever the size in use: hence the Text of React Native
+function SizeSample({ size, color }: { size: Preferences['text_size']; color: string }) {
+  return (
+    <NativeText aria-hidden importantForAccessibility="no" style={{ color, fontSize: 20 * SCALES[size] }}>
+      A
+    </NativeText>
+  );
+}
+
+function DisplaySettings() {
+  const { theme, text_size, language, t, applyPreferences } = usePreferences();
+  const { token, setUser } = useAuth();
+  const [error, setError] = useState('');
+
+  // Applied at once, then saved. Put back if the server refuses, so the phone and the account agree.
+  async function change(values: Partial<Preferences>) {
+    if (!token) {
+      return;
+    }
+    setError('');
+    applyPreferences(values);
+    try {
+      setUser(await updateSettings(token, values));
+    } catch (err) {
+      applyPreferences({ theme, text_size, language });
+      setError(errorText(err, t, language));
+    }
+  }
+
+  return (
+    <View style={styles.choices}>
+      <Choice
+        label={t('appearance')}
+        value={theme}
+        options={[
+          { value: 'light', label: t('themeLight'), sample: () => <ThemeSample themes={['light']} /> },
+          { value: 'dark', label: t('themeDark'), sample: () => <ThemeSample themes={['dark']} /> },
+          { value: 'system', label: t('themeSystem'), sample: () => <ThemeSample themes={['light', 'dark']} /> },
+        ]}
+        onChange={(value) => change({ theme: value })}
+      />
+      <Choice
+        label={t('textSize')}
+        value={text_size}
+        options={[
+          { value: 'small', label: t('sizeSmall'), sample: (color) => <SizeSample size="small" color={color} /> },
+          { value: 'medium', label: t('sizeMedium'), sample: (color) => <SizeSample size="medium" color={color} /> },
+          { value: 'large', label: t('sizeLarge'), sample: (color) => <SizeSample size="large" color={color} /> },
+        ]}
+        onChange={(value) => change({ text_size: value })}
+      />
+      <Choice
+        label={t('language')}
+        value={language}
+        options={[
+          { value: 'en', label: 'English' },
+          { value: 'fr', label: 'Français' },
+        ]}
+        onChange={(value) => change({ language: value })}
+      />
+      {error ? <Message text={error} error /> : null}
+    </View>
+  );
+}
+
+function ServerRow() {
+  const { t } = usePreferences();
+  const [open, setOpen] = useState(false);
+  const [address, setAddress] = useState(getServerUrl());
+  const [url, setUrl] = useState(address);
+  const [status, setStatus] = useState<null | 'ok' | 'ko' | 'saved'>(null);
   const [testing, setTesting] = useState(false);
-  const [saved, setSaved] = useState(false);
+
+  function edit(value: string) {
+    setUrl(value);
+    setStatus(null);
+  }
 
   async function test() {
     setStatus(null);
     setTesting(true);
-    const ok = await pingServer(url);
-    setStatus(ok ? 'ok' : 'ko');
+    setStatus((await pingServer(url)) ? 'ok' : 'ko');
     setTesting(false);
   }
 
   async function save() {
-    await setServerUrl(url);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1500);
+    setAddress(await setServerUrl(url));
+    setStatus('saved');
+    setOpen(false);
   }
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: c.bg }]}>
-      <View style={styles.container}>
-        <Text style={[styles.title, { color: c.textHeading }]}>Settings</Text>
-
-        <Text style={[styles.section, { color: c.text }]}>Server address</Text>
-        <TextInput
-          style={[styles.input, { borderColor: c.border, color: c.textHeading }]}
-          placeholder={getDefaultServerUrl()}
-          placeholderTextColor={c.text}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="url"
-          value={url}
-          onChangeText={(v) => {
-            setUrl(v);
-            setStatus(null);
-          }}
-        />
-
-        {status === 'ok' ? (
-          <Text style={[styles.status, { color: c.accent }]}>Server reachable</Text>
-        ) : null}
-        {status === 'ko' ? (
-          <Text style={[styles.status, { color: c.danger }]}>No answer from this address</Text>
-        ) : null}
-
-        <View style={styles.row}>
-          <Pressable
-            style={[styles.secondary, { borderColor: c.border }]}
-            disabled={testing}
-            onPress={test}>
-            {testing ? (
-              <ActivityIndicator color={c.textHeading} />
-            ) : (
-              <Text style={[styles.secondaryText, { color: c.textHeading }]}>Test</Text>
-            )}
-          </Pressable>
-          <Pressable style={[styles.primary, { backgroundColor: c.accent }]} onPress={save}>
-            <Text style={styles.primaryText}>{saved ? 'Saved' : 'Save'}</Text>
-          </Pressable>
+    <EditableRow
+      label={t('serverAddress')}
+      value={address}
+      open={open}
+      onToggle={() => {
+        edit(address);
+        setOpen(!open);
+      }}
+      message={
+        status ? (
+          <Message
+            text={t(status === 'ok' ? 'serverReachable' : status === 'ko' ? 'serverSilent' : 'serverSaved')}
+            error={status === 'ko'}
+          />
+        ) : null
+      }>
+      <Field
+        label={t('newServerAddress')}
+        placeholder={getDefaultServerUrl()}
+        keyboardType="url"
+        value={url}
+        onChangeText={edit}
+      />
+      <View style={styles.actions}>
+        <View style={styles.action}>
+          <SubmitButton look="quiet" label={t('testConnection')} busy={testing} onPress={test} />
         </View>
-
-        <Pressable onPress={() => setUrl(getDefaultServerUrl())}>
-          <Text style={[styles.link, { color: c.text }]}>Reset to default</Text>
-        </Pressable>
-
-        <View style={styles.spacer} />
-
-        <Pressable style={[styles.logout, { borderColor: c.danger }]} onPress={signOut}>
-          <Text style={[styles.logoutText, { color: c.danger }]}>Log out</Text>
-        </Pressable>
+        <View style={styles.action}>
+          <SubmitButton label={t('save')} disabled={!url.trim()} onPress={save} />
+        </View>
       </View>
+      {url === getDefaultServerUrl() ? null : (
+        <SubmitButton look="plain" label={t('resetDefault')} onPress={() => edit(getDefaultServerUrl())} />
+      )}
+    </EditableRow>
+  );
+}
+
+export default function SettingsTab() {
+  const { logOut } = useAuth();
+  const { t } = usePreferences();
+  const c = useAuthColors();
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: c.bg }]}>
+      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+        <Text accessibilityRole="header" style={[styles.title, { color: c.textHeading }]}>
+          {t('settings')}
+        </Text>
+        <AreaPreview />
+        <DisplaySettings />
+        <View style={styles.group}>
+          <SectionTitle>{t('account')}</SectionTitle>
+          <AccountSettings />
+        </View>
+        <View style={styles.group}>
+          <SectionTitle>{t('services')}</SectionTitle>
+          <ServicesSettings />
+        </View>
+        <View style={styles.group}>
+          <SectionTitle>{t('connection')}</SectionTitle>
+          <ServerRow />
+          <View style={styles.logOut}>
+            <SubmitButton look="quiet" label={t('logOut')} onPress={logOut} />
+          </View>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  container: { flex: 1, paddingHorizontal: 24, paddingTop: 24, gap: 12 },
-  title: { fontSize: 28, fontWeight: '700', marginBottom: 8 },
-  section: { fontSize: 14, fontWeight: '600' },
-  input: {
+  // The bottom padding keeps the last button above the tab bar
+  page: { paddingTop: 24, paddingBottom: 120 },
+  title: { fontFamily: TitleFont, fontSize: 34, lineHeight: 46, paddingHorizontal: 24, marginBottom: 16 },
+  choices: { paddingHorizontal: 24, paddingTop: 24, gap: 24 },
+  group: { paddingHorizontal: 24, marginTop: 40 },
+  logOut: { marginTop: 24 },
+  // Wraps under each other when the text is large
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  action: { flexGrow: 1, minWidth: 130 },
+  sample: {
+    flexDirection: 'row',
+    width: 48,
+    height: 32,
+    borderRadius: 3,
     borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
+    borderColor: '#80848e',
+    overflow: 'hidden',
   },
-  status: { fontSize: 14 },
-  row: { flexDirection: 'row', gap: 12 },
-  secondary: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingVertical: 13,
-    alignItems: 'center',
-  },
-  secondaryText: { fontSize: 16, fontWeight: '500' },
-  primary: { flex: 1, borderRadius: 10, paddingVertical: 14, alignItems: 'center' },
-  primaryText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  link: { fontSize: 14 },
-  spacer: { flex: 1 },
-  logout: { borderWidth: 1, borderRadius: 10, paddingVertical: 14, alignItems: 'center' },
-  logoutText: { fontSize: 16, fontWeight: '600' },
+  sampleHalf: { flex: 1, justifyContent: 'center', gap: 4, paddingHorizontal: 5 },
+  sampleLine: { height: 3 },
+  sampleShort: { width: '60%' },
 });

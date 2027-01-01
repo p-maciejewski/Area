@@ -1,9 +1,11 @@
 // API client for the AREA server. The base URL is user-configurable (see settings).
-import type { Workflow, WorkflowExecution } from '@area/shared';
+import type { NodeType, ServiceSubscription, Workflow, WorkflowExecution } from '@area/shared';
 import * as SecureStore from 'expo-secure-store';
 
+import type { Preferences } from './preferences';
+
 // 10.0.2.2 is the host machine as seen from the Android emulator.
-const DEFAULT_BASE_URL = 'http://192.168.0.139:8000';
+const DEFAULT_BASE_URL = 'http://10.0.2.2:8000';
 const SERVER_KEY = 'area.server.url';
 const TOKEN_KEY = 'area.auth.token';
 
@@ -46,11 +48,13 @@ export async function clearToken() {
   await SecureStore.deleteItemAsync(TOKEN_KEY);
 }
 
-export interface User {
-  id: string;
+export interface User extends Preferences {
+  id: number;
   email: string;
   username: string;
   date_joined: string;
+  // False for an account created with Google or GitHub
+  has_password: boolean;
 }
 export interface AuthResponse {
   token: string;
@@ -58,13 +62,16 @@ export interface AuthResponse {
 }
 
 export class ApiError extends Error {
-  // HTTP status, 0 when the server could not be reached
+  // HTTP status, 0 when the server could not be reached (the message is then its address)
   status: number;
+  // Messages of the server, in English: errorText() in i18n.ts gives the text to show
+  messages: string[];
 
-  constructor(message: string, status = 0) {
-    super(message);
+  constructor(messages: string[], status = 0) {
+    super(messages.join(' '));
     this.name = 'ApiError';
     this.status = status;
+    this.messages = messages;
   }
 }
 
@@ -83,9 +90,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       signal: controller.signal,
       headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
     });
-  } catch (error) {
-    const reason = error instanceof Error && error.name === 'AbortError' ? 'timed out' : 'unreachable';
-    throw new ApiError(`Could not reach the server (${reason}) at ${baseUrl}.`);
+  } catch {
+    throw new ApiError([baseUrl]);
   } finally {
     clearTimeout(timeout);
   }
@@ -94,8 +100,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    // The server returns errors as { "detail": "..." }
-    throw new ApiError(data.detail ?? `Server error (${response.status}).`, response.status);
+    // Either { "detail": "..." }, or { "<field>": ["..."] } when a field is refused
+    throw new ApiError(Object.values(data).flat().map(String), response.status);
   }
   return data as T;
 }
@@ -121,10 +127,55 @@ export function login(email: string, password: string) {
   });
 }
 
+// Deletes the token on the server, for every device of the user
+export function logout(token: string) {
+  return request<void>('/api/auth/logout', { method: 'POST', headers: authHeaders(token) });
+}
+
 export function register(email: string, username: string, password: string) {
-  return request<AuthResponse>('/api/auth/register', {
+  // No token: the user logs in once the address is confirmed
+  return request<User>('/api/auth/register', {
     method: 'POST',
     body: JSON.stringify({ email, username, password }),
+  });
+}
+
+// ----- Account and preferences -----
+export function getMe(token: string) {
+  return request<User>('/api/auth/me', { headers: authHeaders(token) });
+}
+
+export function updateSettings(token: string, values: Partial<Preferences> & { username?: string }) {
+  return request<User>('/api/auth/me', {
+    method: 'PATCH',
+    headers: authHeaders(token),
+    body: JSON.stringify(values),
+  });
+}
+
+// The answer holds a new token: the one used for this request is revoked
+export function changePassword(token: string, currentPassword: string, newPassword: string) {
+  return request<AuthResponse>('/api/auth/password', {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  });
+}
+
+export function changeEmail(token: string, email: string, password: string) {
+  return request<void>('/api/auth/email', {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+// `confirmation`: the password, or the email of an account created with Google or GitHub
+export function deleteAccount(token: string, confirmation: { password: string } | { email: string }) {
+  return request<void>('/api/auth/delete', {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: JSON.stringify(confirmation),
   });
 }
 
@@ -144,6 +195,38 @@ export function oauthCallback(provider: 'google' | 'github', code: string, state
   });
 }
 
+// ----- Services the user connects to AREA -----
+export function listNodeTypes(token: string) {
+  return request<NodeType[]>('/api/node-types', { headers: authHeaders(token) });
+}
+
+export function listSubscriptions(token: string) {
+  return request<ServiceSubscription[]>('/api/subscriptions', { headers: authHeaders(token) });
+}
+
+export function subscriptionAuthorize(token: string, service: string, redirectUri: string) {
+  const query = new URLSearchParams({ redirect_uri: redirectUri }).toString();
+  return request<{ authorization_url: string; state: string }>(
+    `/api/subscriptions/${encodeURIComponent(service)}/authorize?${query}`,
+    { headers: authHeaders(token) },
+  );
+}
+
+export function subscriptionCallback(token: string, service: string, code: string, state: string) {
+  return request<ServiceSubscription>(`/api/subscriptions/${encodeURIComponent(service)}/callback`, {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: JSON.stringify({ code, state }),
+  });
+}
+
+export function deleteSubscription(token: string, service: string) {
+  return request<void>(`/api/subscriptions/${encodeURIComponent(service)}`, {
+    method: 'DELETE',
+    headers: authHeaders(token),
+  });
+}
+
 // ----- Workflows (built on the web, the app lists them and turns them on or off) -----
 export function listWorkflows(token: string) {
   return request<Workflow[]>('/api/workflows', { headers: authHeaders(token) });
@@ -155,6 +238,10 @@ export function setWorkflowEnabled(token: string, id: number, enabled: boolean) 
     headers: authHeaders(token),
     body: JSON.stringify({ enabled }),
   });
+}
+
+export function deleteWorkflow(token: string, id: number) {
+  return request<void>(`/api/workflows/${id}`, { method: 'DELETE', headers: authHeaders(token) });
 }
 
 export function listWorkflowExecutions(token: string, id: number) {
