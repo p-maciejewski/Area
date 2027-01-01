@@ -1,6 +1,6 @@
 # AREA: mobile client
 
-How the Android app connects to the server, returns from Google or GitHub, and keeps its data current. Commands and rules for the code: [app/mobile/README.md](../../app/mobile/README.md).
+How the Android app connects to the server, returns from Google or GitHub, and keeps its data current. Why it works this way: [ADR 0006](../adr/0006-mobile-connection.md). Commands and rules for the code: [app/mobile/README.md](../../app/mobile/README.md).
 
 ## Screens
 
