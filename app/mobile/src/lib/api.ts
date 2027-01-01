@@ -170,6 +170,15 @@ export function changeEmail(token: string, email: string, password: string) {
   });
 }
 
+// `confirmation`: the password, or the email of an account created with Google or GitHub
+export function deleteAccount(token: string, confirmation: { password: string } | { email: string }) {
+  return request<void>('/api/auth/delete', {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: JSON.stringify(confirmation),
+  });
+}
+
 // Step 1 of the OAuth login: ask the server for the provider URL.
 export function oauthAuthorize(provider: 'google' | 'github', redirectUri: string) {
   const query = new URLSearchParams({ redirect_uri: redirectUri }).toString();
@@ -229,6 +238,10 @@ export function setWorkflowEnabled(token: string, id: number, enabled: boolean) 
     headers: authHeaders(token),
     body: JSON.stringify({ enabled }),
   });
+}
+
+export function deleteWorkflow(token: string, id: number) {
+  return request<void>(`/api/workflows/${id}`, { method: 'DELETE', headers: authHeaders(token) });
 }
 
 export function listWorkflowExecutions(token: string, id: number) {

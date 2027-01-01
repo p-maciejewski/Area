@@ -8,8 +8,8 @@ How the Android app connects to the server, returns from Google or GitHub, and k
 | --- | --- | --- |
 | Login, registration, server address | `login.tsx`, `register.tsx`, `server.tsx` | reachable without an account |
 | Home | `(tabs)/index.tsx` | number of enabled workflows, latest executions and their errors |
-| Workflows | `(tabs)/workflows.tsx` | enable, disable, history |
-| Settings | `(tabs)/settings.tsx` | theme, text size, language, account, services, server address |
+| Workflows | `(tabs)/workflows.tsx` | enable, disable, history, delete |
+| Settings | `(tabs)/settings.tsx` | theme, text size, language, account, services, server address, export, deletion of the account |
 | Return from a provider | `auth/callback.tsx`, `services/callback/[service].tsx` | finish a login or the connection of a service |
 
 `lib/auth.tsx` sends a user without a token to the login screen.

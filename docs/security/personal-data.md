@@ -3,7 +3,7 @@
 | Criterion of the subject | Where to see it |
 | --- | --- |
 | Inventory: purpose, location, retention | [Inventory](#inventory) |
-| Export from the web client, machine readable | [Export](#export); the button in the web client is still to be written |
+| Export from the web client, machine readable | [Export](#export); done in the mobile app, still to be written in the web client |
 | Deletion leaves nothing beyond what is documented | [Deletion](#deletion) |
 | Deletion revokes or destroys the tokens of the services | [Deletion](#deletion) |
 | Retention of the runs, stated and enforced | [Retention](#retention) |
@@ -39,9 +39,11 @@ The services themselves (GitHub, Google) keep what a workflow sent them, for exa
 
 Left out on purpose: the password hash and the tokens. They would open the account or a service to whoever finds the file. The export tells that they exist (`has_password`, `subscriptions`).
 
+In the mobile app: **Settings**, **My data**. The user chooses the folder, and the app keeps no copy (`app/mobile/src/lib/export.ts`).
+
 ## Deletion
 
-`POST /api/auth/delete`, confirmed with the password, or with the email for an account created with Google or GitHub. An administrator who deletes a user in `/admin` goes through the same code (`accounts/deletion.py`):
+`POST /api/auth/delete`, confirmed with the password, or with the email for an account created with Google or GitHub. In the mobile app: **Settings**, **Delete my account**. An administrator who deletes a user in `/admin` goes through the same code (`accounts/deletion.py`):
 
 1. The tokens are revoked at each service, all at once.
 2. The name of the user is replaced by `deleted account` in the audit.

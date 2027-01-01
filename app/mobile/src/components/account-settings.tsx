@@ -1,10 +1,12 @@
-// Username, email and password, one line each. The server asks for the current password before a
+// Username, email, password, export and deletion, one line each. The server asks for the current password before a
 // sensitive change.
 import { useState } from 'react';
 
-import { EditableRow, Field, Message, SubmitButton } from '@/components/form';
-import { changeEmail, changePassword, updateSettings, type User } from '@/lib/api';
+import { EditableRow, Field, Message, SubmitButton, useAuthColors } from '@/components/form';
+import { Text } from '@/components/text';
+import { changeEmail, changePassword, deleteAccount, updateSettings, type User } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { saveExport } from '@/lib/export';
 import { errorText } from '@/lib/i18n';
 import { usePreferences } from '@/lib/preferences';
 
@@ -22,12 +24,16 @@ function useEditableRow() {
     setResult(null);
   }
 
-  async function run(action: () => Promise<string>) {
+  // `action` returns the message to show, or null when the user gave up: the line stays open
+  async function run(action: () => Promise<string | null>) {
     setBusy(true);
     setResult(null);
     try {
-      setResult({ text: await action(), error: false });
-      setOpen(false);
+      const text = await action();
+      if (text !== null) {
+        setResult({ text, error: false });
+        setOpen(false);
+      }
     } catch (error) {
       setResult({ text: errorText(error, t, language), error: true });
     } finally {
@@ -162,6 +168,86 @@ function PasswordRow({ token }: { token: string }) {
   );
 }
 
+function Hint({ children }: { children: string }) {
+  const c = useAuthColors();
+  return <Text style={{ fontSize: 15, lineHeight: 21, color: c.text }}>{children}</Text>;
+}
+
+function ExportRow({ token }: { token: string }) {
+  const { t } = usePreferences();
+  const { open, toggle, busy, run, message } = useEditableRow();
+
+  return (
+    <EditableRow label={t('myData')} action={t('export')} open={open} onToggle={toggle} message={message}>
+      <Hint>{t('exportHint')}</Hint>
+      <SubmitButton
+        label={t('chooseFolder')}
+        busy={busy}
+        onPress={() =>
+          run(async () => {
+            let saved: boolean;
+            try {
+              saved = await saveExport(token);
+            } catch {
+              // The system describes its errors in English, with technical details
+              throw new Error(t('exportFailed'));
+            }
+            return saved ? t('exported') : null;
+          })
+        }
+      />
+    </EditableRow>
+  );
+}
+
+function DeleteRow({ token, user }: { token: string; user: User }) {
+  const { t } = usePreferences();
+  const { signOut } = useAuth();
+  const { open, toggle, busy, run, message } = useEditableRow();
+  const [confirmation, setConfirmation] = useState('');
+
+  return (
+    <EditableRow
+      label={t('deleteAccount')}
+      action={t('delete')}
+      open={open}
+      onToggle={() => {
+        setConfirmation('');
+        toggle();
+      }}
+      message={message}>
+      <Hint>{t('deleteAccountHint')}</Hint>
+      {user.has_password ? (
+        <Field label={t('currentPassword')} secureTextEntry value={confirmation} onChangeText={setConfirmation} />
+      ) : (
+        <Field
+          label={t('confirmEmail', { email: user.email })}
+          keyboardType="email-address"
+          value={confirmation}
+          onChangeText={setConfirmation}
+        />
+      )}
+      <SubmitButton
+        look="danger"
+        label={t('deleteForever')}
+        busy={busy}
+        disabled={!confirmation.trim()}
+        onPress={() =>
+          run(async () => {
+            await deleteAccount(
+              token,
+              user.has_password ? { password: confirmation } : { email: confirmation.trim() },
+            );
+            // The token died with the account
+            await signOut();
+            return null;
+          })
+        }
+      />
+    </EditableRow>
+  );
+}
+
 export function AccountSettings() {
   const { t } = usePreferences();
   const { token, user } = useAuth();
@@ -180,6 +266,8 @@ export function AccountSettings() {
       ) : (
         <Message text={t('noPassword', { email: user.email })} />
       )}
+      <ExportRow token={token} />
+      <DeleteRow token={token} user={user} />
     </>
   );
 }

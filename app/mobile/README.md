@@ -1,6 +1,6 @@
 # AREA mobile client
 
-Android client, React Native with Expo Router. Registration, login, then three tabs at the bottom of the screen: the home with the latest executions, the list of workflows with a switch to enable or disable each one and their history, and the settings: theme, text size, language, username, email, password, connected services and server address. Building workflows is web only.
+Android client, React Native with Expo Router. Registration, login, then three tabs at the bottom of the screen: the home with the latest executions, the list of workflows with a switch to enable or disable each one, their history and their deletion, and the settings: theme, text size, language, username, email, password, connected services, server address, export of the data and deletion of the account. Building workflows is web only.
 
 The server must be running: `npm start`.
 

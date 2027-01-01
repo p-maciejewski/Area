@@ -48,15 +48,16 @@ export function SubmitButton(props: {
   label: string;
   busy?: boolean;
   disabled?: boolean;
-  // `quiet`: a second action next to the main one, `plain`: a third one, without outline
-  look?: 'main' | 'quiet' | 'plain';
+  // `quiet`: a second action next to the main one, `plain`: a third one, without outline,
+  // `danger`: an action that cannot be undone
+  look?: 'main' | 'quiet' | 'plain' | 'danger';
   onPress: () => void;
 }) {
   const c = useAuthColors();
   const busy = Boolean(props.busy);
   const blocked = busy || Boolean(props.disabled);
   const look = props.look ?? 'main';
-  const color = { main: c.onAccent, quiet: c.textHeading, plain: c.accent }[look];
+  const color = { main: c.onAccent, quiet: c.textHeading, plain: c.accent, danger: c.danger }[look];
   return (
     <Pressable
       accessibilityRole="button"
@@ -68,6 +69,7 @@ export function SubmitButton(props: {
         styles.button,
         look === 'main' && { borderColor: c.accent, backgroundColor: c.accent },
         look === 'quiet' && { borderColor: c.control },
+        look === 'danger' && { borderColor: c.danger },
         props.disabled && !busy && styles.blocked,
         pressed && styles.pressed,
       ]}>

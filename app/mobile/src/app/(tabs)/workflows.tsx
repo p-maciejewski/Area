@@ -1,4 +1,4 @@
-// Workflows tab: lists the user's workflows and turns each one on or off.
+// Workflows tab: lists the user's workflows, turns each one on or off, and deletes them.
 // Workflows are built on the web only; the server runs the enabled ones on its own.
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -15,9 +15,16 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Workflow, WorkflowExecution } from '@area/shared';
+import { SubmitButton } from '@/components/form';
 import { Text } from '@/components/text';
 import { AuthColors, TitleFont } from '@/constants/theme';
-import { ApiError, listWorkflowExecutions, listWorkflows, setWorkflowEnabled } from '@/lib/api';
+import {
+  ApiError,
+  deleteWorkflow,
+  listWorkflowExecutions,
+  listWorkflows,
+  setWorkflowEnabled,
+} from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { errorText, statusText, type Translate } from '@/lib/i18n';
 import { usePreferences } from '@/lib/preferences';
@@ -44,6 +51,9 @@ export default function WorkflowsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<number[]>([]);
   const [loadingHistoryId, setLoadingHistoryId] = useState<number | null>(null);
+  // Workflow whose deletion waits for a confirmation, then for the server
+  const [confirmingId, setConfirmingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const handleError = useCallback(
     (err: unknown) => {
@@ -99,6 +109,28 @@ export default function WorkflowsScreen() {
       handleError(err);
     } finally {
       setPending((ids) => ids.filter((id) => id !== workflow.id));
+    }
+  }
+
+  async function remove(workflow: Workflow) {
+    if (!token) {
+      return;
+    }
+    setDeletingId(workflow.id);
+    try {
+      await deleteWorkflow(token, workflow.id).catch((err: unknown) => {
+        // Already deleted from another device
+        if (!(err instanceof ApiError && err.status === 404)) {
+          throw err;
+        }
+      });
+      setWorkflows((list) => list?.filter((item) => item.id !== workflow.id) ?? null);
+      setConfirmingId(null);
+      setError(null);
+    } catch (err) {
+      handleError(err);
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -165,26 +197,39 @@ export default function WorkflowsScreen() {
               <Text style={[styles.detail, { color: item.enabled ? c.accent : c.text }]}>
                 {item.enabled ? t('enabled') : t('disabled')}
               </Text>
-              <Pressable
-                accessibilityRole="button"
-                disabled={loadingHistoryId === item.id}
-                onPress={() => {
-                  if (expanded[item.id]) {
-                    setExpanded((current) => ({ ...current, [item.id]: false }));
-                  } else {
-                    void loadHistory(item);
-                  }
-                }}>
-                <Text style={[styles.historyButton, { color: c.accent }]}>
-                  {loadingHistoryId === item.id
-                    ? t('loadingHistory')
-                    : expanded[item.id]
-                      ? t('hideHistory')
-                      : executions[item.id]
-                        ? t('refreshHistory')
-                        : t('showHistory')}
-                </Text>
-              </Pressable>
+              <View style={styles.links}>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={loadingHistoryId === item.id}
+                  onPress={() => {
+                    if (expanded[item.id]) {
+                      setExpanded((current) => ({ ...current, [item.id]: false }));
+                    } else {
+                      void loadHistory(item);
+                    }
+                  }}>
+                  <Text style={[styles.historyButton, { color: c.accent }]}>
+                    {loadingHistoryId === item.id
+                      ? t('loadingHistory')
+                      : expanded[item.id]
+                        ? t('hideHistory')
+                        : executions[item.id]
+                          ? t('refreshHistory')
+                          : t('showHistory')}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={confirmingId === item.id ? t('cancel') : t('deleteName', { name: item.name })}
+                  accessibilityState={{ expanded: confirmingId === item.id }}
+                  aria-expanded={confirmingId === item.id}
+                  disabled={deletingId === item.id}
+                  onPress={() => setConfirmingId(confirmingId === item.id ? null : item.id)}>
+                  <Text style={[styles.historyButton, { color: confirmingId === item.id ? c.accent : c.danger }]}>
+                    {confirmingId === item.id ? t('cancel') : t('delete')}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
             <Switch
               value={item.enabled}
@@ -193,6 +238,17 @@ export default function WorkflowsScreen() {
               trackColor={{ true: c.accent, false: c.control }}
               accessibilityLabel={t(item.enabled ? 'disableName' : 'enableName', { name: item.name })}
             />
+            {confirmingId === item.id ? (
+              <View style={[styles.history, { borderTopColor: c.border }]}>
+                <Text style={[styles.detail, { color: c.text }]}>{t('deleteHint')}</Text>
+                <SubmitButton
+                  look="danger"
+                  label={t('deleteWorkflow')}
+                  busy={deletingId === item.id}
+                  onPress={() => remove(item)}
+                />
+              </View>
+            ) : null}
             {expanded[item.id] ? (
               <View style={[styles.history, { borderTopColor: c.border }]}>
                 {executions[item.id]?.length ? (
@@ -255,7 +311,8 @@ const styles = StyleSheet.create({
   name: { fontSize: 17, fontWeight: '600' },
   detail: { fontSize: 14, lineHeight: 20 },
   note: { fontSize: 12, lineHeight: 17 },
-  historyButton: { fontSize: 14, fontWeight: '500', paddingTop: 4 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 },
+  historyButton: { fontSize: 14, fontWeight: '500', paddingVertical: 6 },
   meta: { fontSize: 13 },
   history: { flexBasis: '100%', borderTopWidth: 1, paddingTop: 12, gap: 12 },
   execution: { gap: 10 },

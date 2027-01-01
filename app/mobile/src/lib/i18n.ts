@@ -56,6 +56,10 @@ const en = {
   disabled: 'Disabled',
   enableName: 'Enable {name}',
   disableName: 'Disable {name}',
+  delete: 'Delete',
+  deleteName: 'Delete {name}',
+  deleteHint: 'The workflow and its history will be deleted for good.',
+  deleteWorkflow: 'Delete the workflow',
   loadingHistory: 'Loading history…',
   hideHistory: 'Hide history',
   refreshHistory: 'Refresh history',
@@ -110,6 +114,18 @@ const en = {
   emailSent: 'Open the link sent to {email}. Your address changes once the link is opened.',
   passwordChanged: 'Password changed. Your other devices are logged out.',
   noPassword: 'You log in with Google or GitHub as {email}. Change your email and password there.',
+  myData: 'My data',
+  export: 'Export',
+  exportHint:
+    'A JSON file with your account, your connected services, your workflows and their history. No password inside.',
+  chooseFolder: 'Choose a folder',
+  exported: 'The file is saved in the folder you chose.',
+  exportFailed: 'The file could not be saved. Check the connection, or choose another folder.',
+  deleteAccount: 'Delete my account',
+  deleteAccountHint:
+    'Your account, your workflows and their history are deleted for good, and AREA loses access to your services. Export your data first if you want to keep it.',
+  confirmEmail: 'Type {email} to confirm',
+  deleteForever: 'Delete for good',
   logOut: 'Log out',
 };
 
@@ -165,6 +181,10 @@ const fr: Record<TextKey, string> = {
   disabled: 'Désactivé',
   enableName: 'Activer {name}',
   disableName: 'Désactiver {name}',
+  delete: 'Supprimer',
+  deleteName: 'Supprimer {name}',
+  deleteHint: 'Le workflow et son historique seront supprimés définitivement.',
+  deleteWorkflow: 'Supprimer le workflow',
   loadingHistory: 'Chargement de l’historique…',
   hideHistory: 'Masquer l’historique',
   refreshHistory: 'Actualiser l’historique',
@@ -219,6 +239,18 @@ const fr: Record<TextKey, string> = {
   passwordChanged: 'Mot de passe changé. Tes autres appareils sont déconnectés.',
   noPassword:
     'Tu te connectes avec Google ou GitHub, avec {email}. Change ton email et ton mot de passe là-bas.',
+  myData: 'Mes données',
+  export: 'Exporter',
+  exportHint:
+    'Un fichier JSON avec ton compte, tes services connectés, tes workflows et leur historique. Aucun mot de passe dedans.',
+  chooseFolder: 'Choisir un dossier',
+  exported: 'Le fichier est enregistré dans le dossier choisi.',
+  exportFailed: 'Le fichier n’a pas pu être enregistré. Vérifie la connexion, ou choisis un autre dossier.',
+  deleteAccount: 'Supprimer mon compte',
+  deleteAccountHint:
+    'Ton compte, tes workflows et leur historique sont supprimés définitivement, et AREA n’a plus accès à tes services. Exporte tes données avant si tu veux les garder.',
+  confirmEmail: 'Écris {email} pour confirmer',
+  deleteForever: 'Supprimer définitivement',
   logOut: 'Se déconnecter',
 };
 
@@ -240,6 +272,7 @@ export function statusText(status: string, t: Translate) {
 // The server answers in English only. A message that is not listed here is shown as it is.
 const serverMessagesInFrench: Record<string, string> = {
   'Wrong password.': 'Mot de passe incorrect.',
+  'Type the email address of your account to confirm.': 'Ce n’est pas l’adresse email de ton compte.',
   'Invalid email or password.': 'Email ou mot de passe incorrect.',
   'Confirm your email address before logging in.': 'Confirme ton adresse email avant de te connecter.',
   'This account is disabled.': 'Ce compte est désactivé.',
