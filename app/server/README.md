@@ -51,9 +51,9 @@ Login, account linking and token handling: [authentification.md](../../docs/arch
 ## Provider setup
 
 - **Google**: an OAuth client "Web application" in [Google Cloud](https://console.cloud.google.com/auth/clients), redirect URIs `http://localhost:4000/auth/callback/google`, `/services/callback/google`, `/mobile/auth/callback` and `/mobile/services/callback/google`; enable the Gmail API, add the `gmail.readonly` and `gmail.send` scopes, and the testers while in "Testing".
-- **GitHub**: an [OAuth App](https://github.com/settings/developers) with callback `http://localhost:4000` (covers login and subscription, web and mobile). Scope `repo`.
+- **GitHub**: an [OAuth App](https://github.com/settings/developers) with four redirect URIs: `http://localhost:4000/auth/callback/github`, `/services/callback/github`, `/mobile/auth/callback` and `/mobile/services/callback/github`. GitHub compares the whole address unless wildcard matching is on. Scope `repo`.
 
-Google and GitHub send the code of the mobile app to `WEB_URL/mobile/...`: the web client forwards it to `mobile://...`.
+Google and GitHub send the code of the mobile app to `WEB_URL/mobile/...`: the web client forwards it to `mobile://...`, see [mobile.md](../../docs/architecture/mobile.md).
 
 Client ids and secrets go in `.env`; a provider without a client id is disabled. Bruno requests to try both flows: `api/Area/auth` and `api/Area/subscriptions`.
 

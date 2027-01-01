@@ -28,7 +28,7 @@ sequenceDiagram
     S-->>C: AREA token
 ```
 
-The mobile app asks for `mobile://...`, an address that providers refuse. The server gives them `WEB_URL/mobile/...` instead, and a page of the web client (`app/web/public/mobile.html`) forwards the code to the app, with a button because Chrome does not always open an app without a tap. The code alone is useless: the PKCE verifier and the client secret stay on the server.
+The mobile app asks for `mobile://...`, an address that providers refuse. The server gives them `WEB_URL/mobile/...` instead, and a page of the web client (`app/web/public/mobile.html`) forwards the code to the app, with a button because Chrome does not always open an app without a tap. Diagram: [mobile.md](mobile.md). The code alone is useless: the PKCE verifier and the client secret stay on the server.
 
 What the server checks on every callback:
 
