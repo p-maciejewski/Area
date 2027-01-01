@@ -71,7 +71,7 @@ def provider_redirect(redirect_uri):
     """Address given to the provider for this client page.
 
     Providers refuse the address of an app (mobile://): they send the code to the web client,
-    which forwards it to the app (app/web/nginx.conf).
+    which forwards it to the app (app/web/public/mobile.html).
     """
     if redirect_uri.startswith(MOBILE_SCHEME):
         return f"{settings.WEB_URL}/mobile/{redirect_uri.removeprefix(MOBILE_SCHEME)}"
