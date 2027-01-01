@@ -59,6 +59,6 @@ There is no push notification and no periodic refresh: an execution that ends wh
 ## Known limits
 
 - The app accepts HTTP, needed for a local server. A deployed server must use HTTPS, or the token travels in clear.
-- Logging out forgets the token on the phone but does not delete it on the server.
+- Logging out also logs out the web client: a user has one token. If the server does not answer, the phone forgets the token but the server keeps it.
 - The home sends one request per workflow to read the executions.
 - Only services with a node that needs an account are listed. The list comes from the server, so a new one appears without an update of the app.

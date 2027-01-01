@@ -127,6 +127,11 @@ export function login(email: string, password: string) {
   });
 }
 
+// Deletes the token on the server, for every device of the user
+export function logout(token: string) {
+  return request<void>('/api/auth/logout', { method: 'POST', headers: authHeaders(token) });
+}
+
 export function register(email: string, username: string, password: string) {
   // No token: the user logs in once the address is confirmed
   return request<User>('/api/auth/register', {

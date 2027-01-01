@@ -3,7 +3,7 @@
 import { useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
-import { ApiError, clearToken, getMe, getToken, loadServerUrl, saveToken, type User } from './api';
+import { ApiError, clearToken, getMe, getToken, loadServerUrl, logout, saveToken, type User } from './api';
 import { usePreferences } from './preferences';
 
 type AuthState = {
@@ -13,7 +13,10 @@ type AuthState = {
   setUser: (user: User) => void;
   ready: boolean;
   signIn: (token: string) => Promise<void>;
+  // Forgets the token on the phone, for one that the server refuses
   signOut: () => Promise<void>;
+  // The user leaves: the server deletes the token too
+  logOut: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
@@ -56,6 +59,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  const logOut = useCallback(async () => {
+    if (token) {
+      // Not awaited: the user leaves at once, even when the server does not answer
+      logout(token).catch(() => {});
+    }
+    await signOut();
+  }, [token, signOut]);
+
   // Load the account at start and after a login, and apply the preferences it holds
   useEffect(() => {
     if (!token) {
@@ -83,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useProtectedRoute(token, ready);
 
   return (
-    <AuthContext.Provider value={{ token, user, setUser, ready, signIn, signOut }}>
+    <AuthContext.Provider value={{ token, user, setUser, ready, signIn, signOut, logOut }}>
       {children}
     </AuthContext.Provider>
   );

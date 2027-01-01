@@ -166,7 +166,7 @@ function ServerRow() {
 }
 
 export default function SettingsTab() {
-  const { signOut } = useAuth();
+  const { logOut } = useAuth();
   const { t } = usePreferences();
   const c = useAuthColors();
 
@@ -190,7 +190,7 @@ export default function SettingsTab() {
           <SectionTitle>{t('connection')}</SectionTitle>
           <ServerRow />
           <View style={styles.logOut}>
-            <SubmitButton look="quiet" label={t('logOut')} onPress={signOut} />
+            <SubmitButton look="quiet" label={t('logOut')} onPress={logOut} />
           </View>
         </View>
       </ScrollView>
